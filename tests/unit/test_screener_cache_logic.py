@@ -307,3 +307,124 @@ class TestResolveScreenerDataDate:
         # 断档多日（周四/周五缺）→ 回退到最近有数据的周三，而非上一交易日周五
         self._setup(monkeypatch, today="2026-09-28", history_dates={"2026-09-23"})
         assert self._resolve()(None) == "2026-09-23"
+
+
+class TestKlineContentStaleness:
+    """K 线缓存内容新鲜度校验——mtime 新但数据日期落后时应判过期（假新鲜修复）。"""
+
+    def _mk_df(self, dates):
+        import pandas as pd
+
+        n = len(dates)
+        return pd.DataFrame({
+            "date": dates,
+            "open": [1.0] * n, "close": [1.0] * n,
+            "high": [1.0] * n, "low": [1.0] * n, "volume": [100] * n,
+        })
+
+    def test_kline_last_date_from_date_column(self):
+        from tradingagents.screener.cache import _kline_last_date
+
+        df = self._mk_df(["2026-07-08", "2026-07-09", "2026-07-10"])
+        assert _kline_last_date(df) == "2026-07-10"
+
+    def test_kline_last_date_from_datetime_index(self):
+        import pandas as pd
+        from tradingagents.screener.cache import _kline_last_date
+
+        df = pd.DataFrame({"close": [1.0, 2.0]},
+                          index=pd.to_datetime(["2026-07-08", "2026-07-09"]))
+        assert _kline_last_date(df) == "2026-07-09"
+
+    def test_kline_last_date_from_legacy_index_column(self):
+        # 旧版 reset 回滚遗留：日期索引未命名，落盘列名是 index（不是 date）
+        import pandas as pd
+        from tradingagents.screener.cache import _kline_last_date
+
+        df = pd.DataFrame({"index": ["2026-07-08", "2026-07-09"], "close": [1.0, 2.0]})
+        assert _kline_last_date(df) == "2026-07-09"
+
+    def test_kline_last_date_none_for_empty(self):
+        import pandas as pd
+        from tradingagents.screener.cache import _kline_last_date
+
+        assert _kline_last_date(pd.DataFrame()) is None
+        assert _kline_last_date(None) is None
+
+    def test_content_stale_when_data_behind_expected(self, monkeypatch):
+        import tradingagents.screener.cache as cache_mod
+
+        monkeypatch.setattr(cache_mod, "_expected_latest_bar_date", lambda: "2026-07-15")
+        assert cache_mod._is_kline_content_stale(self._mk_df(["2026-07-10"])) is True
+
+    def test_content_fresh_when_data_covers_expected(self, monkeypatch):
+        import tradingagents.screener.cache as cache_mod
+
+        monkeypatch.setattr(cache_mod, "_expected_latest_bar_date", lambda: "2026-07-15")
+        assert cache_mod._is_kline_content_stale(self._mk_df(["2026-07-15"])) is False
+
+    def test_content_fresh_when_data_newer_than_expected(self, monkeypatch):
+        import tradingagents.screener.cache as cache_mod
+
+        monkeypatch.setattr(cache_mod, "_expected_latest_bar_date", lambda: "2026-07-15")
+        assert cache_mod._is_kline_content_stale(self._mk_df(["2026-07-16"])) is False
+
+    def test_get_kline_returns_none_for_content_stale_cache(self, cache_dir, monkeypatch):
+        """mtime 新但数据日期落后 → fetch_if_missing=False 应返回 None，而非旧数据。"""
+        import tradingagents.screener.cache as cache_mod
+
+        df = self._mk_df(["2026-07-08", "2026-07-09", "2026-07-10"])
+        path = cache_dir / "000001_SZ.parquet"
+        df.to_parquet(str(path), index=False)
+
+        monkeypatch.setattr(cache_mod, "_is_stale", lambda p: False)  # mtime 新，判为不新鲜前
+        monkeypatch.setattr(cache_mod, "_expected_latest_bar_date", lambda: "2026-07-15")
+
+        result = cache_mod.get_kline("000001.SZ", days=250, fetch_if_missing=False)
+        assert result is None
+
+    def test_get_kline_returns_data_when_content_fresh(self, cache_dir, monkeypatch):
+        """mtime 新且数据覆盖最新交易日 → 正常返回缓存数据，不被内容校验误伤。"""
+        import tradingagents.screener.cache as cache_mod
+
+        df = self._mk_df(["2026-07-13", "2026-07-14", "2026-07-15"])
+        path = cache_dir / "000001_SZ.parquet"
+        df.to_parquet(str(path), index=False)
+
+        monkeypatch.setattr(cache_mod, "_is_stale", lambda p: False)
+        monkeypatch.setattr(cache_mod, "_expected_latest_bar_date", lambda: "2026-07-15")
+
+        result = cache_mod.get_kline("000001.SZ", days=250, fetch_if_missing=False)
+        assert result is not None
+        assert len(result) == 3
+
+
+class TestExpectedLatestBarDate:
+    """_expected_latest_bar_date — 期望的最新完整日线交易日（按市场阶段区分）。"""
+
+    def test_intraday_returns_previous_trading_day(self, monkeypatch):
+        import tradingagents.dataflows.trade_calendar as tc
+        import tradingagents.screener.cache as cache_mod
+
+        monkeypatch.setattr(tc, "cn_today_str", lambda: "2026-07-15")
+        monkeypatch.setattr(tc, "cn_market_phase", lambda: "in_session")
+        monkeypatch.setattr(tc, "previous_cn_trading_day", lambda d: "2026-07-14")
+        assert cache_mod._expected_latest_bar_date() == "2026-07-14"
+
+    def test_post_close_returns_today(self, monkeypatch):
+        import tradingagents.dataflows.trade_calendar as tc
+        import tradingagents.screener.cache as cache_mod
+
+        monkeypatch.setattr(tc, "cn_today_str", lambda: "2026-07-15")
+        monkeypatch.setattr(tc, "cn_market_phase", lambda: "post_close")
+        monkeypatch.setattr(tc, "latest_cn_trading_day", lambda d: "2026-07-15")
+        assert cache_mod._expected_latest_bar_date() == "2026-07-15"
+
+    def test_non_trading_day_returns_last_trading_day(self, monkeypatch):
+        import tradingagents.dataflows.trade_calendar as tc
+        import tradingagents.screener.cache as cache_mod
+
+        monkeypatch.setattr(tc, "cn_today_str", lambda: "2026-07-18")  # 周六
+        monkeypatch.setattr(tc, "cn_market_phase", lambda: "closed")
+        monkeypatch.setattr(tc, "latest_cn_trading_day", lambda d: "2026-07-17")
+        assert cache_mod._expected_latest_bar_date() == "2026-07-17"

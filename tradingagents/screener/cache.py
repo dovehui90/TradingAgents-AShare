@@ -75,6 +75,58 @@ def _is_stale(path: Path) -> bool:
     return datetime.now() >= next_close
 
 
+def _kline_last_date(df) -> Optional[str]:
+    """提取 K 线 DataFrame 的最后一条数据日期（YYYY-MM-DD）。
+
+    兼容「date 列」（新版 parquet 落盘）、「index 列」（旧版 reset 回滚遗留，与 main.py 同款逻辑）
+    与 DatetimeIndex（fetch_realtime_data 直接返回格式）。无日期信息返回 None。
+    """
+    if df is None or df.empty:
+        return None
+    if "date" in df.columns:
+        s = pd.to_datetime(df["date"], errors="coerce")
+    elif "index" in df.columns:
+        s = pd.to_datetime(df["index"], errors="coerce")
+    elif isinstance(df.index, pd.DatetimeIndex):
+        s = pd.to_datetime(df.index, errors="coerce")
+    else:
+        return None
+    s = s.dropna()
+    if s.empty:
+        return None
+    return s.max().strftime("%Y-%m-%d")
+
+
+def _expected_latest_bar_date() -> Optional[str]:
+    """期望 K 线缓存应覆盖到的最近完整交易日。
+
+    盘中（未收盘）→ 上一交易日（当日 bar 未定）；收盘后/非交易日 → 最近交易日（含当日）。
+    """
+    from tradingagents.dataflows.trade_calendar import (
+        cn_today_str, cn_market_phase, latest_cn_trading_day, previous_cn_trading_day,
+    )
+
+    today = cn_today_str()
+    phase = cn_market_phase()
+    if phase in ("pre_open", "in_session", "lunch_break"):
+        return previous_cn_trading_day(today)
+    return latest_cn_trading_day(today)
+
+
+def _is_kline_content_stale(df) -> bool:
+    """判断 K 线缓存内容是否过期：数据最后日期落后于期望的最新完整交易日。
+
+    只校验内容，不依赖文件 mtime——修复「mtime 新但数据日期旧」的假新鲜缓存。
+    """
+    last = _kline_last_date(df)
+    if last is None:
+        return True
+    expected = _expected_latest_bar_date()
+    if expected is None:
+        return False
+    return last < expected
+
+
 def get_kline(symbol: str, days: int = 250, fetch_if_missing: bool = True) -> Optional[pd.DataFrame]:
     """Get K-line data from cache, or fetch + cache if stale or missing.
 
@@ -87,7 +139,9 @@ def get_kline(symbol: str, days: int = 250, fetch_if_missing: bool = True) -> Op
         try:
             df = pd.read_parquet(str(path))
             if not df.empty and "close" in df.columns:
-                return df.tail(days)
+                # 内容校验：mtime 新但数据日期落后（假新鲜）也判过期，走下方重抓/None 逻辑
+                if not _is_kline_content_stale(df):
+                    return df.tail(days)
         except Exception as e:
             logger.warning(f"[file read] failed: {e}", exc_info=True)
 
