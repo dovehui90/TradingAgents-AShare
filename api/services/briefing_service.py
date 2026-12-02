@@ -204,6 +204,206 @@ def _fetch_ths_eps_forecast(symbol: str) -> dict | None:
         return None
 
 
+# ── 新浪被新服务器封禁后的回退源（腾讯 qt.gtimg.cn / 东财） ─────────────
+
+
+def _ak_futures_global_spot_em():
+    """akshare 全球期货行情（便于测试 mock）。"""
+    import akshare as ak
+    return ak.futures_global_spot_em()
+
+
+def _fetch_fx_tencent() -> Optional[dict]:
+    """腾讯美元/人民币实时汇率（whUSDCNY），失败返回 None。"""
+    try:
+        req = urllib.request.Request("https://qt.gtimg.cn/q=whUSDCNY")
+        req.add_header("User-Agent", "Mozilla/5.0")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = resp.read().decode("gbk", errors="replace")
+    except Exception:
+        return None
+
+    for line in raw.strip().split(";"):
+        line = line.strip()
+        if "=" not in line or '"' not in line:
+            continue
+        vals = line.split('"')[1].split("~")
+        if len(vals) < 7:
+            continue
+        try:
+            latest = float(vals[3])
+            prev_close = float(vals[6])
+            if latest and prev_close:
+                chg_pct = (latest - prev_close) / prev_close * 100
+                return {
+                    "name": "美元/人民币",
+                    "symbol": "USDCNY",
+                    "close": round(latest, 4),
+                    "change_pct": round(chg_pct, 4),
+                }
+        except (ValueError, TypeError):
+            continue
+    return None
+
+
+def _fetch_adrs_tencent(adr_symbols: dict) -> list:
+    """腾讯中概股 ADR 实时行情（us+代码），失败返回 []。"""
+    codes = ",".join(f"us{s}" for s in adr_symbols)
+    try:
+        req = urllib.request.Request(f"https://qt.gtimg.cn/q={codes}")
+        req.add_header("User-Agent", "Mozilla/5.0")
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw = resp.read().decode("gbk", errors="replace")
+    except Exception:
+        return []
+
+    results = []
+    for line in raw.strip().split(";"):
+        line = line.strip()
+        if "=" not in line or '"' not in line:
+            continue
+        code = line.split("=", 1)[0].lstrip("v_")  # usBABA
+        sym = code[2:] if code.startswith("us") else code
+        if sym not in adr_symbols:
+            continue
+        vals = line.split('"')[1].split("~")
+        if len(vals) < 33:
+            continue
+        try:
+            price = float(vals[3])
+            chg_pct = float(vals[32]) if vals[32] else 0
+            chg_amt = float(vals[31]) if len(vals) > 31 and vals[31] else 0
+        except (ValueError, TypeError):
+            continue
+        results.append({
+            "symbol": sym,
+            "name": adr_symbols[sym],
+            "close": round(price, 2),
+            "change_pct": round(chg_pct, 2),
+            "change_amt": round(chg_amt, 2),
+        })
+    return results
+
+
+def _fetch_us_prices_sina(sina_codes: list) -> dict:
+    """新浪美股实时行情，返回 {gb_xxx: {close, change_pct}}，失败返回 {}。"""
+    codes = ",".join(sina_codes)
+    try:
+        req = urllib.request.Request(
+            f"https://hq.sinajs.cn/list={codes}",
+            headers={"Referer": "https://finance.sina.com.cn"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            text = resp.read().decode("gbk", errors="replace")
+    except Exception:
+        return {}
+
+    prices = {}
+    for line in text.strip().split("\n"):
+        if "=" not in line or "," not in line:
+            continue
+        sym = line.split("=")[0].strip().replace("var hq_str_", "")
+        content = line.split("=", 1)[1].strip().strip('"')
+        parts = content.split(",")
+        if len(parts) < 5 or not parts[1]:
+            continue
+        try:
+            price = float(parts[1])
+            chg_pct = float(parts[2]) if parts[2] else 0
+        except (ValueError, IndexError):
+            continue
+        prices[sym] = {"close": round(price, 2), "change_pct": round(chg_pct, 2)}
+    return prices
+
+
+def _fetch_us_prices_tencent(sina_codes: list) -> dict:
+    """腾讯美股实时行情（us+代码），返回 {gb_xxx: {close, change_pct}}。"""
+    mapping = {c: "us" + c[3:].upper() for c in sina_codes if c.startswith("gb_")}
+    tencent_to_sina = {v: k for k, v in mapping.items()}
+    if not mapping:
+        return {}
+    try:
+        req = urllib.request.Request("https://qt.gtimg.cn/q=" + ",".join(mapping.values()))
+        req.add_header("User-Agent", "Mozilla/5.0")
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw = resp.read().decode("gbk", errors="replace")
+    except Exception:
+        return {}
+
+    prices = {}
+    for line in raw.strip().split(";"):
+        line = line.strip()
+        if "=" not in line or '"' not in line:
+            continue
+        code = line.split("=", 1)[0].lstrip("v_")  # usNVDA
+        sina_code = tencent_to_sina.get(code)
+        if not sina_code:
+            continue
+        vals = line.split('"')[1].split("~")
+        if len(vals) < 33:
+            continue
+        try:
+            price = float(vals[3])
+            chg_pct = float(vals[32]) if vals[32] else 0
+        except (ValueError, TypeError):
+            continue
+        prices[sina_code] = {"close": round(price, 2), "change_pct": round(chg_pct, 2)}
+    return prices
+
+
+def _fetch_commodities_em() -> list:
+    """东方财富全球期货：黄金(GC00Y) + 原油(最近CL合约)，失败返回 []。"""
+    try:
+        df = _ak_futures_global_spot_em()
+    except Exception:
+        return []
+    if df is None or df.empty:
+        return []
+
+    def _num(v):
+        try:
+            return float(v)
+        except (ValueError, TypeError):
+            return None
+
+    items = []
+    # 黄金：COMEX黄金连续
+    try:
+        gold = df[df["代码"] == "GC00Y"]
+        if not gold.empty:
+            row = gold.iloc[0]
+            latest = _num(row.get("最新价"))
+            if latest is not None and latest == latest and latest > 0:
+                chg = _num(row.get("涨跌幅"))
+                items.append({
+                    "name": "黄金",
+                    "symbol": "GC00Y",
+                    "close": round(latest, 2),
+                    "change_pct": round(chg, 2) if chg is not None and chg == chg else 0,
+                })
+    except Exception:
+        pass
+
+    # 原油：最近到期 NYMEX 原油 CL 合约
+    try:
+        cl = df[df["代码"].astype(str).str.startswith("CL", na=False) & df["最新价"].notna()]
+        if not cl.empty:
+            row = cl.sort_values("代码").iloc[0]
+            latest = _num(row.get("最新价"))
+            if latest is not None and latest == latest and latest > 0:
+                chg = _num(row.get("涨跌幅"))
+                items.append({
+                    "name": "原油",
+                    "symbol": str(row.get("代码", "CL")),
+                    "close": round(latest, 2),
+                    "change_pct": round(chg, 2) if chg is not None and chg == chg else 0,
+                })
+    except Exception:
+        pass
+
+    return items
+
+
 async def _fetch_overseas_market() -> dict:
     """Fetch overseas market data via Tencent + Sina (no EastMoney/CDP dependency)."""
     import urllib.request
@@ -284,55 +484,28 @@ async def _fetch_overseas_market() -> dict:
         logger.warning(f"A50 futures fetch failed: {e}")
         result["a50_futures"] = None
 
-    # ── Commodities (Sina) ─────────────────────────────────────────────────
+    # ── Commodities (东财全球期货，新浪被封后替代) ───────────────────────────
     try:
-        def _fetch_commodities():
-            items = []
-            for sym, name in [("hf_GC", "黄金"), ("hf_CL", "原油")]:
-                try:
-                    req = urllib.request.Request(
-                        f"https://hq.sinajs.cn/list={sym}",
-                        headers={"Referer": "https://finance.sina.com.cn"},
-                    )
-                    with urllib.request.urlopen(req, timeout=10) as resp:
-                        text = resp.read().decode("gbk", errors="replace")
-                    if "=" in text and "," in text:
-                        content = text.split("=", 1)[1].strip().strip('"')
-                        parts = content.split(",")
-                        if len(parts) >= 8:
-                            latest = float(parts[0]) if parts[0] else 0
-                            prev_close = float(parts[7]) if parts[7] else 0
-                            if latest and prev_close:
-                                chg_pct = (latest - prev_close) / prev_close * 100
-                                items.append({
-                                    "name": name,
-                                    "symbol": sym,
-                                    "close": round(latest, 2),
-                                    "change_pct": round(chg_pct, 2),
-                                })
-                except Exception as e:
-                    logger.debug(f"[connection close] failed: {e}", exc_info=True)
-                return items
-        result["commodities"] = await asyncio.to_thread(_fetch_commodities)
+        result["commodities"] = await asyncio.to_thread(_fetch_commodities_em)
     except Exception as e:
         logger.warning(f"Commodities fetch failed: {e}")
         result["commodities"] = []
 
-    # USD/CNY (try Sina)
+    # USD/CNY (Sina → 腾讯 回退)
     try:
         def _fetch_usdcny():
-            req = urllib.request.Request(
-                "https://hq.sinajs.cn/list=fx_susdcny",
-                headers={"Referer": "https://finance.sina.com.cn"},
-            )
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                text = resp.read().decode("gbk", errors="replace")
-            if "=" in text and "," in text:
-                content = text.split("=", 1)[1].strip().strip('"')
-                parts = content.split(",")
-                # Sina FX format: [0]=time, [1]=latest, [8]=prev_close
-                if len(parts) >= 9 and parts[1] and parts[8]:
-                    try:
+            try:
+                req = urllib.request.Request(
+                    "https://hq.sinajs.cn/list=fx_susdcny",
+                    headers={"Referer": "https://finance.sina.com.cn"},
+                )
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    text = resp.read().decode("gbk", errors="replace")
+                if "=" in text and "," in text:
+                    content = text.split("=", 1)[1].strip().strip('"')
+                    parts = content.split(",")
+                    # Sina FX format: [0]=time, [1]=latest, [8]=prev_close
+                    if len(parts) >= 9 and parts[1] and parts[8]:
                         latest = float(parts[1])
                         prev_close = float(parts[8])
                         if latest and prev_close:
@@ -343,9 +516,11 @@ async def _fetch_overseas_market() -> dict:
                                 "close": round(latest, 4),
                                 "change_pct": round(chg_pct, 4),
                             }]
-                    except (ValueError, TypeError):
-                        pass
-            return []
+            except (ValueError, TypeError):
+                pass
+            # 腾讯回退
+            item = _fetch_fx_tencent()
+            return [item] if item else []
         result["fx"] = await asyncio.to_thread(_fetch_usdcny)
     except Exception as e:
         logger.warning(f"USD/CNY fetch failed: {e}")
@@ -514,6 +689,9 @@ async def _fetch_chinese_adrs() -> list[dict]:
                 })
         except Exception as e:
             logger.warning(f"Chinese ADR fetch failed: {e}")
+        # 新浪被封后回退腾讯
+        if not results:
+            results = _fetch_adrs_tencent(adr_symbols)
         return results
 
     return await asyncio.to_thread(_get)
@@ -1449,34 +1627,13 @@ async def _fetch_us_tech_sectors() -> dict:
     def _fetch():
         result = {"sectors": [], "risk_indicators": {}, "overall_sentiment": "neutral"}
 
-        try:
-            codes = ",".join(_ALL_SINA_CODES)
-            req = urllib.request.Request(
-                f"https://hq.sinajs.cn/list={codes}",
-                headers={"Referer": "https://finance.sina.com.cn"},
-            )
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                text = resp.read().decode("gbk", errors="replace")
-        except Exception as e:
-            logger.warning(f"US tech Sina fetch failed: {e}")
+        # 新浪 → 腾讯 回退（新服务器新浪被封）
+        prices = _fetch_us_prices_sina(_ALL_SINA_CODES)
+        if not prices:
+            prices = _fetch_us_prices_tencent(_ALL_SINA_CODES)
+        if not prices:
+            logger.warning("US tech prices fetch failed (sina + tencent)")
             return result
-
-        # Parse Sina response into flat price dict
-        prices: dict[str, dict] = {}
-        for line in text.strip().split("\n"):
-            if "=" not in line or "," not in line:
-                continue
-            sym = line.split("=")[0].strip().replace("var hq_str_", "")
-            content = line.split("=", 1)[1].strip().strip('"')
-            parts = content.split(",")
-            if len(parts) < 5 or not parts[1]:
-                continue
-            try:
-                price = float(parts[1])
-                chg_pct = float(parts[2]) if parts[2] else 0
-                prices[sym] = {"close": round(price, 2), "change_pct": round(chg_pct, 2)}
-            except (ValueError, IndexError):
-                pass
 
         # Build sector groups:
         #   ETFs → grouped by their fixed sector label

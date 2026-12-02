@@ -229,8 +229,11 @@ def fetch_realtime_data(symbol: str, days: int = 120, period: str = "daily") -> 
 
 
 def _try_append_today_row(symbol: str, df: pd.DataFrame, exchange: str | None = None) -> pd.DataFrame:
-    """尝试追加当天实时行情（Sina API）"""
-    import urllib.request
+    """尝试追加当天实时行情（新浪 → 腾讯 两级回退）
+
+    新服务器 IP 被新浪 hq.sinajs.cn 封禁（403/timeout），新浪失败后回退到
+    腾讯 qt.gtimg.cn（不封 IP），确保盘中实时 K 线能取到当天 bar。
+    """
     from datetime import datetime
 
     now = datetime.now()
@@ -249,52 +252,108 @@ def _try_append_today_row(symbol: str, df: pd.DataFrame, exchange: str | None = 
         prefix = "sh" if symbol.startswith(("5", "6", "9")) else "sz" if symbol.startswith(("0", "3", "2")) else "bj" if symbol.startswith(("4", "8")) else None
     if not prefix:
         return df
-    sina_code = f"{prefix}{symbol}"
+    code = f"{prefix}{symbol}"
+
+    quote = _fetch_sina_today_quote(code)
+    if quote is None:
+        quote = _fetch_tencent_today_quote(code)
+    if not quote:
+        return df
+
+    date_val = quote.get("date")
+    if date_val is None or pd.isna(date_val):
+        date_val = today
+    if pd.Timestamp(date_val).normalize() != today:
+        return df
+
+    close_val = quote["close"]
+    prev_close = quote["prev_close"]
+    change = round(close_val - prev_close, 4)
+    pct_chg = round(change / prev_close * 100, 4) if prev_close else None
+    row = pd.DataFrame([{
+        "open": quote["open"],
+        "high": quote["high"],
+        "low": quote["low"],
+        "close": close_val,
+        "volume": quote["volume"],
+        "amount": quote["amount"],
+        "pre_close": prev_close,
+        "change": change,
+        "pct_chg": pct_chg,
+    }], index=[pd.Timestamp(date_val).normalize()])
+
+    return pd.concat([df, row]).sort_index()
+
+
+def _fetch_sina_today_quote(code: str) -> dict | None:
+    """新浪实时行情（hq.sinajs.cn），失败返回 None。"""
+    import urllib.request
 
     try:
         req = urllib.request.Request(
-            f"http://hq.sinajs.cn/list={sina_code}",
+            f"http://hq.sinajs.cn/list={code}",
             headers={"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozilla/5.0"},
         )
         with urllib.request.urlopen(req, timeout=8) as resp:
             raw = resp.read().decode("gbk")
     except Exception:
-        return df
+        return None
 
     m = re.search(r'hq_str_\w+="(.+)"', raw)
     if not m:
-        return df
+        return None
     parts = m.group(1).split(",")
     if len(parts) < 32:
-        return df
+        return None
 
     try:
-        date_val = pd.to_datetime(parts[30], errors="coerce")
-        if pd.isna(date_val):
-            date_val = today
-        close_val = float(parts[3])
-        prev_close = float(parts[2])  # 昨收
-        change = round(close_val - prev_close, 4)
-        pct_chg = round(change / prev_close * 100, 4) if prev_close else None
-        amount_val = float(parts[9]) if len(parts) > 9 and parts[9] else 0.0
-        row = pd.DataFrame([{
+        return {
+            "date": pd.to_datetime(parts[30], errors="coerce"),
             "open": float(parts[1]),
+            "prev_close": float(parts[2]),
+            "close": float(parts[3]),
             "high": float(parts[4]),
             "low": float(parts[5]),
-            "close": close_val,
             "volume": float(parts[8]) / 100,  # Sina返回股→手，对齐tushare/akshare
-            "amount": amount_val,              # Sina返回元，对齐akshare amount单位
-            "pre_close": prev_close,
-            "change": change,
-            "pct_chg": pct_chg,
-        }], index=[pd.Timestamp(date_val).normalize()])
+            "amount": float(parts[9]) if len(parts) > 9 and parts[9] else 0.0,  # 元
+        }
     except (ValueError, IndexError):
-        return df
+        return None
 
-    if row.index[0] != today:
-        return df
 
-    return pd.concat([df, row]).sort_index()
+def _fetch_tencent_today_quote(code: str) -> dict | None:
+    """腾讯实时行情（qt.gtimg.cn），失败返回 None。"""
+    import urllib.request
+
+    try:
+        req = urllib.request.Request(f"https://qt.gtimg.cn/q={code}")
+        req.add_header("User-Agent", "Mozilla/5.0")
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            raw = resp.read().decode("gbk")
+    except Exception:
+        return None
+
+    for line in raw.strip().split(";"):
+        if not line.strip() or "=" not in line or '"' not in line:
+            continue
+        vals = line.split('"')[1].split("~")
+        if len(vals) < 40:
+            continue
+        try:
+            date_val = pd.to_datetime(vals[30], errors="coerce") if vals[30] else pd.NaT
+            return {
+                "date": date_val,
+                "open": float(vals[5]),
+                "prev_close": float(vals[4]),
+                "close": float(vals[3]),
+                "high": float(vals[33]),
+                "low": float(vals[34]),
+                "volume": float(vals[36]) if vals[36] else 0.0,  # 手
+                "amount": float(vals[37]) * 10000 if vals[37] else 0.0,  # 万元→元
+            }
+        except (ValueError, IndexError):
+            continue
+    return None
 
 
 def fetch_realtime_quote(symbol: str) -> dict:

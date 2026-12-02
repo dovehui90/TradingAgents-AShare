@@ -81,36 +81,110 @@ def fetch_index_kline(days: int = 120) -> pd.DataFrame:
     raw["date"] = pd.to_datetime(raw["date"])
     df = raw.sort_values("date").reset_index(drop=True)
 
-    # 4) 追加当日Sina实时快照
-    now = datetime.now()
-    today = pd.Timestamp(now.date())
-    if today not in df["date"].dt.normalize().values:
-        market_open = now.replace(hour=9, minute=30, second=0, microsecond=0)
-        if now >= market_open:
-            try:
-                req = urllib.request.Request(
-                    "http://hq.sinajs.cn/list=sh000001",
-                    headers={"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozilla/5.0"},
-                )
-                with urllib.request.urlopen(req, timeout=8) as resp:
-                    body = resp.read().decode("gbk")
-                m = re.search(r'hq_str_sh000001="(.+)"', body)
-                if m:
-                    parts = m.group(1).split(",")
-                    if len(parts) >= 32 and float(parts[3]) > 0:
-                        row = pd.DataFrame([{
-                            "date": today,
-                            "open": float(parts[1]),
-                            "high": float(parts[4]),
-                            "low": float(parts[5]),
-                            "close": float(parts[3]),
-                            "volume": float(parts[8]) / 100,
-                        }])
-                        df = pd.concat([df, row], ignore_index=True).sort_values("date").reset_index(drop=True)
-            except Exception:
-                pass
+    # 4) 追加当日实时快照（Sina → 腾讯 回退）
+    df = _append_index_today_snapshot(df)
 
     return df
+
+
+def _append_index_today_snapshot(df: pd.DataFrame) -> pd.DataFrame:
+    """尝试追加当日上证指数实时快照（Sina → 腾讯 回退）。
+
+    新服务器 IP 被新浪 hq.sinajs.cn 封禁，新浪失败后回退腾讯 qt.gtimg.cn。
+    """
+    now = datetime.now()
+    today = pd.Timestamp(now.date())
+    if today in df["date"].dt.normalize().values:
+        return df
+    market_open = now.replace(hour=9, minute=30, second=0, microsecond=0)
+    if now < market_open:
+        return df
+
+    snapshot = _fetch_index_snapshot_sina()
+    if snapshot is None:
+        snapshot = _fetch_index_snapshot_tencent()
+    if snapshot is None:
+        return df
+
+    row = pd.DataFrame([{
+        "date": today,
+        "open": snapshot["open"],
+        "high": snapshot["high"],
+        "low": snapshot["low"],
+        "close": snapshot["close"],
+        "volume": snapshot["volume"],
+    }])
+    return pd.concat([df, row], ignore_index=True).sort_values("date").reset_index(drop=True)
+
+
+def _fetch_index_snapshot_sina() -> Optional[dict]:
+    """新浪上证指数实时快照，失败返回 None。"""
+    import urllib.request
+    import re
+
+    try:
+        req = urllib.request.Request(
+            "http://hq.sinajs.cn/list=sh000001",
+            headers={"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozilla/5.0"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            body = resp.read().decode("gbk")
+    except Exception:
+        return None
+
+    m = re.search(r'hq_str_sh000001="(.+)"', body)
+    if not m:
+        return None
+    parts = m.group(1).split(",")
+    if len(parts) < 32:
+        return None
+    try:
+        close = float(parts[3])
+        if close <= 0:
+            return None
+        return {
+            "open": float(parts[1]),
+            "high": float(parts[4]),
+            "low": float(parts[5]),
+            "close": close,
+            "volume": float(parts[8]) / 100,
+        }
+    except (ValueError, IndexError):
+        return None
+
+
+def _fetch_index_snapshot_tencent() -> Optional[dict]:
+    """腾讯上证指数实时快照（qt.gtimg.cn），失败返回 None。"""
+    import urllib.request
+
+    try:
+        req = urllib.request.Request("https://qt.gtimg.cn/q=sh000001")
+        req.add_header("User-Agent", "Mozilla/5.0")
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            raw = resp.read().decode("gbk")
+    except Exception:
+        return None
+
+    for line in raw.strip().split(";"):
+        if "=" not in line or '"' not in line:
+            continue
+        vals = line.split('"')[1].split("~")
+        if len(vals) < 40:
+            continue
+        try:
+            close = float(vals[3])
+            if close <= 0:
+                continue
+            return {
+                "open": float(vals[5]),
+                "high": float(vals[33]),
+                "low": float(vals[34]),
+                "close": close,
+                "volume": float(vals[36]) if vals[36] else 0.0,
+            }
+        except (ValueError, IndexError):
+            continue
+    return None
 
 
 def compute_gs(df: pd.DataFrame) -> pd.DataFrame:
