@@ -30,6 +30,60 @@ def _get_pro():
     return ts.pro_api()
 
 
+def _ts_code_to_tencent(ts_code: str) -> str:
+    """ts_code '000001.SZ' → 腾讯代码 'sz000001'。"""
+    if ts_code.endswith(".SH"):
+        return "sh" + ts_code[:-3]
+    if ts_code.endswith(".SZ"):
+        return "sz" + ts_code[:-3]
+    if ts_code.endswith(".BJ"):
+        return "bj" + ts_code[:-3]
+    return ts_code
+
+
+def _parse_tencent_realtime(raw: str) -> pd.DataFrame:
+    """解析腾讯 qt.gtimg.cn 批量实时行情 → fetch_realtime_snapshot 标准列。
+
+    vol 单位转为股（腾讯是手，下游 compute_factors_intraday 会 /100 转回手）
+    amount 单位转为元（腾讯是万元）
+    """
+    rows = []
+    for line in raw.strip().split(";"):
+        line = line.strip()
+        if "=" not in line or '"' not in line:
+            continue
+        code = line.split("=", 1)[0].lstrip("v_")  # sz000001
+        if len(code) < 7:
+            continue
+        vals = line.split('"')[1].split("~")
+        if len(vals) < 40:
+            continue
+        try:
+            price = float(vals[3])
+            pre_close = float(vals[4])
+            if price <= 0:
+                continue
+            rows.append({
+                "ts_code": f"{code[2:]}.{code[:2].upper()}",
+                "price": price,
+                "open": float(vals[5]),
+                "high": float(vals[33]),
+                "low": float(vals[34]),
+                "pre_close": pre_close,
+                "vol": float(vals[36]) * 100 if vals[36] else 0.0,   # 手→股
+                "amount": float(vals[37]) * 10000 if vals[37] else 0.0,  # 万元→元
+                "pct_chg": round((price - pre_close) / pre_close * 100, 2) if pre_close else 0.0,
+            })
+        except (ValueError, IndexError):
+            continue
+
+    if not rows:
+        return pd.DataFrame()
+    df = pd.DataFrame(rows)
+    cols = ["ts_code", "price", "vol", "amount", "open", "high", "low", "pre_close", "pct_chg"]
+    return df[cols].reset_index(drop=True)
+
+
 def get_stock_list(pro=None) -> pd.DataFrame:
     """获取沪深A股列表（排除ST、退市、北交所）"""
     if pro is None:
@@ -441,70 +495,59 @@ class YangYinPipeline:
     def fetch_realtime_snapshot(ts_codes: list[str] | None = None,
                                 batch_size: int = None,
                                 max_retries: int = 2) -> pd.DataFrame:
-        """一次拉全市场实时报价 → DataFrame。单批失败自动重试。
+        """一次拉全市场实时报价（腾讯 qt.gtimg.cn，新浪被封后替代 tushare realtime_quote src=sina）。
 
         返回:
             DataFrame 列: ts_code, price, vol, amount, open,
                           high, low, pre_close, pct_chg
             网络全断时返回空 DataFrame（调用方自行判断）
         """
-        import time as _time
+        import urllib.request
+
         batch_sz = batch_size or YangYinPipeline.REALTIME_BATCH_SIZE
 
         if ts_codes is None:
             stocks = get_stock_list()
             ts_codes = stocks["ts_code"].tolist()
 
-        all_rows = []
+        all_dfs = []
         total_batches = (len(ts_codes) + batch_sz - 1) // batch_sz
         failed_batches = 0
 
         for i in range(0, len(ts_codes), batch_sz):
             batch = ts_codes[i : i + batch_sz]
-            code_str = ",".join(batch)
+            tencent_codes = ",".join(_ts_code_to_tencent(c) for c in batch)
 
             ok = False
             for attempt in range(max_retries + 1):
                 try:
-                    df = ts.realtime_quote(ts_code=code_str, src="sina")
+                    req = urllib.request.Request(f"https://qt.gtimg.cn/q={tencent_codes}")
+                    req.add_header("User-Agent", "Mozilla/5.0")
+                    with urllib.request.urlopen(req, timeout=20) as resp:
+                        raw = resp.read().decode("gbk", errors="replace")
+                    df = _parse_tencent_realtime(raw)
                     if df is not None and not df.empty:
-                        all_rows.append(df)
+                        all_dfs.append(df)
                         ok = True
                     break
                 except Exception as e:
                     if attempt < max_retries:
-                        _time.sleep(1 + attempt)
+                        time.sleep(1 + attempt)
                     else:
                         logger.debug(f"realtime batch {i//batch_sz+1}/{total_batches} 失败: {e}")
 
             if not ok:
                 failed_batches += 1
 
-            if total_batches > 1 and (i // batch_sz) % 5 == 0:
-                _time.sleep(0.3)
-
-        if not all_rows:
+        if not all_dfs:
             logger.warning(f"realtime_quote 全部失败 ({total_batches} 批无数据)")
             return pd.DataFrame()
 
         if failed_batches:
             logger.warning(f"realtime_quote {failed_batches}/{total_batches} 批失败")
 
-        raw = pd.concat(all_rows, ignore_index=True)
-        raw = raw.rename(columns={
-            "TS_CODE": "ts_code", "PRICE": "price", "VOLUME": "vol",
-            "AMOUNT": "amount", "OPEN": "open", "HIGH": "high",
-            "LOW": "low", "PRE_CLOSE": "pre_close",
-            "NAME": "name",
-        })
-        raw["price"] = raw["price"].astype(float)
-        raw["vol"] = raw["vol"].astype(float)
-        raw["pre_close"] = raw["pre_close"].astype(float)
-        raw["pct_chg"] = ((raw["price"] - raw["pre_close"]) / raw["pre_close"] * 100).round(2)
-
-        cols = ["ts_code", "price", "vol", "amount", "open",
-                "high", "low", "pre_close", "pct_chg"]
-        return raw[[c for c in cols if c in raw.columns]].reset_index(drop=True)
+        raw = pd.concat(all_dfs, ignore_index=True)
+        return raw.reset_index(drop=True)
 
     # ── 读取缓存 ──────────────────────────────────────────
 
