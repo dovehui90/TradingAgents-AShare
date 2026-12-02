@@ -73,10 +73,10 @@ def check_and_rebuild(rebuild_force: bool = False) -> bool:
 def _rebuild_yangpu_history(pipeline):
     from .factors_v7 import compute_factors
     from .model_v7 import predict_yangpu
-    from .aggregation import save_prev_yangpu
+    from .aggregation import save_prev_yangpu, load_history
     import pandas as pd
 
-    logger.info("  重建阳谱历史...")
+    logger.info("  重建阳谱历史（增量：保留面板窗口外的历史）...")
     feat = pipeline.load_feature_panel()
     if feat is None:
         logger.warning("  特征面板不存在，先构建面板+特征")
@@ -85,8 +85,24 @@ def _rebuild_yangpu_history(pipeline):
         feat = pipeline.build_feature_panel()
 
     all_dates = sorted(feat["trade_date"].unique())
-    rows = []
+    if not all_dates:
+        logger.warning("  特征面板为空，跳过阳谱历史重建")
+        return
+
+    # 加载旧历史，保留 feature panel 窗口之外的部分（避免长期累积历史被缩水）
+    old_hist = load_history(pipeline)
+    first_date = all_dates[0]
+    last_date = all_dates[-1]
+
+    # 链式 prev 起点：窗口第一天之前的最后一条旧历史阳谱值（无则 50 中性）
     prev = 50.0
+    if old_hist is not None and not old_hist.empty:
+        prior = old_hist[old_hist["trade_date"].astype(str) < first_date]
+        if not prior.empty:
+            prev = float(prior.iloc[-1]["yang_pct"])
+
+    # 重算 feature panel 覆盖的日期
+    rows = []
     for dt in all_dates:
         factors = compute_factors(feat, dt, prev_yangpu=prev)
         if factors is None:
@@ -102,13 +118,31 @@ def _rebuild_yangpu_history(pipeline):
         })
         prev = pred
 
-    hist_df = pd.DataFrame(rows)
-    hist_path = pipeline.summary_dir / "yang_yin_history.parquet"
-    hist_df.to_parquet(hist_path, index=False)
+    if not rows:
+        logger.warning("  阳谱历史重建：无可重算日期，跳过")
+        return
 
+    new_hist = pd.DataFrame(rows)
+
+    # 合并：窗口前旧历史 + 重算窗口 + 窗口后旧历史（如今天的盘中记录）
+    if old_hist is not None and not old_hist.empty:
+        old = old_hist.copy()
+        old["trade_date"] = old["trade_date"].astype(str)
+        before = old[old["trade_date"] < first_date]
+        after = old[old["trade_date"] > last_date]
+        merged = pd.concat([before, new_hist, after], ignore_index=True)
+        merged = merged.drop_duplicates(subset=["trade_date"], keep="last")
+        merged = merged.sort_values("trade_date").reset_index(drop=True)
+    else:
+        merged = new_hist
+
+    hist_path = pipeline.summary_dir / "yang_yin_history.parquet"
+    merged.to_parquet(hist_path, index=False)
+
+    # prev_yangpu 保存重算窗口最后一天（盘后正式值），不含窗口后的盘中记录
     last = rows[-1]
     save_prev_yangpu(last["yang_pct"], last["trade_date"], pipeline, source="market_close")
-    logger.info(f"  阳谱历史: {len(hist_df)} 条, 最新 {last['trade_date']} → {last['yang_pct']}%")
+    logger.info(f"  阳谱历史: {len(merged)} 条, 最新 {merged.iloc[-1]['trade_date']} → {merged.iloc[-1]['yang_pct']}%")
 
 
 def _rebuild_gold_finger(pipeline):
