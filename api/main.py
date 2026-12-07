@@ -3882,6 +3882,13 @@ def _compute_signal_history(code: str, fetch_if_missing: bool = False, max_days:
     return rows[-max_days:]
 
 
+@app.get("/v1/market/screener/strategies")
+def screener_strategies():
+    """返回 4 个一键策略（含完整 filters dict，供前端应用）。"""
+    from tradingagents.screener.strategies import list_strategies
+    return list_strategies()
+
+
 @app.post("/v1/market/screener", response_model=ScreenerResponse)
 def stock_screener(
     f: ScreenerFilter,
