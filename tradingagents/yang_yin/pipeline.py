@@ -245,6 +245,11 @@ class YangYinPipeline:
 
         原理: 今日前复权价 = 昨日前复权收盘 × (今日字段 / 今日pre_close)
              pre_close 是除权调整后的昨收，比值自动包含除权修正。
+
+        返回:
+            None  — 数据未发布（pro.daily 为空，可能非交易日或发布延迟）
+            0     — 数据已发布但无新增（如 daily_k 缓存缺失/当日已有数据）
+            >0    — 新增入库的股票数
         """
         if trade_date is None:
             trade_date = pd.Timestamp.now().strftime("%Y%m%d")
@@ -253,7 +258,7 @@ class YangYinPipeline:
         daily_df = self.pro.daily(trade_date=trade_date)
         if daily_df is None or daily_df.empty:
             logger.info(f"{trade_date} 无交易数据（可能非交易日）")
-            return 0
+            return None
 
         updated = 0
         for _, row in daily_df.iterrows():

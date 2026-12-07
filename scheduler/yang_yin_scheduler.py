@@ -99,35 +99,40 @@ async def _run_intraday_scan(trade_date: str):
 
 
 async def _update_daily_retryable(pipeline, trade_date, max_attempts=3, delay=120):
-    """update_daily 带重试：异常或返回 0 行（tushare 日K 发布延迟）都重试。
+    """update_daily 带重试：数据未发布（返回 None）时重试。
 
-    返回最终入库数。之前只对异常重试，0 行直接 break，导致数据迟到时盘后静默失败。
+    返回:
+        None  — 重试后数据仍未发布
+        0     — 数据已发布但无新增（如 daily_k 缓存缺失）
+        >0    — 新增入库数
+
+    之前只对异常重试，且把「0 只入库」误当「数据未发布」，导致 daily_k 缓存
+    缺失时盘后被错误中止。
     """
-    n = 0
     for attempt in range(max_attempts):
         try:
             n = pipeline.update_daily(trade_date)
         except Exception as e:
-            n = 0
+            n = None
             logger.warning(f"update_daily 异常: {e}")
         logger.info(f"update_daily: {n} 只入库 (attempt {attempt + 1}/{max_attempts})")
-        if n > 0:
+        if n is not None:
             return n
         if attempt < max_attempts - 1:
-            logger.warning(f"update_daily 拿到 0 行（数据可能未发布），{delay}s 后重试")
+            logger.warning(f"update_daily 数据未发布，{delay}s 后重试")
             await asyncio.sleep(delay)
-    return 0
+    return None
 
 
 async def _run_post_market_scan(trade_date: str):
-    """盘后完整计算 + 存储。update_daily 空结果/失败重试，全流程失败告警。"""
+    """盘后完整计算 + 存储。数据未发布时重试，全流程失败告警。"""
     from tradingagents.yang_yin import YangYinPipeline, run_scan_v7, save_snapshot
 
     pipeline = YangYinPipeline()
 
     n = await _update_daily_retryable(pipeline, trade_date)
-    if n == 0:
-        logger.error(f"update_daily 重试后仍无数据 {trade_date}，跳过盘后")
+    if n is None:
+        logger.error(f"update_daily 重试后数据仍未发布 {trade_date}，跳过盘后")
         return None
 
     # update_panel / feature_panel

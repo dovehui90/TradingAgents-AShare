@@ -55,20 +55,35 @@ def test_next_intraday_action_after_close_no_scan():
     assert should_scan is False
 
 
-def test_update_daily_retryable_retries_on_empty():
+def test_update_daily_retryable_retries_when_no_data():
+    """update_daily 返回 None（数据未发布）时重试，直到拿到数据。"""
     calls = []
 
     class FakePipeline:
         def update_daily(self, trade_date):
             calls.append(trade_date)
-            return 0 if len(calls) < 3 else 100
+            return None if len(calls) < 3 else 100
 
     n = asyncio.run(_update_daily_retryable(FakePipeline(), "20261207", delay=0))
     assert n == 100
     assert len(calls) == 3
 
 
-def test_update_daily_retryable_gives_up_after_max():
+def test_update_daily_retryable_gives_up_when_data_never_arrives():
+    calls = []
+
+    class FakePipeline:
+        def update_daily(self, trade_date):
+            calls.append(trade_date)
+            return None
+
+    n = asyncio.run(_update_daily_retryable(FakePipeline(), "20261207", delay=0))
+    assert n is None
+    assert len(calls) == 3
+
+
+def test_update_daily_retryable_does_not_retry_when_zero():
+    """update_daily 返回 0（数据已发布但无新增，如 daily_k 缓存缺失）不重试。"""
     calls = []
 
     class FakePipeline:
@@ -78,4 +93,4 @@ def test_update_daily_retryable_gives_up_after_max():
 
     n = asyncio.run(_update_daily_retryable(FakePipeline(), "20261207", delay=0))
     assert n == 0
-    assert len(calls) == 3
+    assert len(calls) == 1
