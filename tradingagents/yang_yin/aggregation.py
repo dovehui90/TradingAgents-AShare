@@ -20,6 +20,7 @@ class YangYinSnapshot:
     yang_pct: float              # 阳谱% (0-100) — v0.7岭回归预测值
     yin_pct: float               # 阴谱% = 100 - 阳谱%
     data_time: str = ""          # 数据对应的时间点: 盘中=报价拉取时刻, 盘后=15:00收盘
+    source: str = "intraday"     # 记录来源: market_close=盘后正式值 / intraday=盘中快照
     # 废弃的旧字段（保留兼容性，恒为0）
     yang_count: int = 0
     yin_count: int = 0
@@ -78,6 +79,7 @@ def run_scan_v7(
         yang_pct=round(yang_pct, 1),
         yin_pct=round(100 - yang_pct, 1),
         data_time=f"{trade_date[:4]}-{trade_date[4:6]}-{trade_date[6:8]} 15:00",
+        source="market_close",
     )
 
     # 持久化 prev_yangpu 供下一日（盘中或盘后）
@@ -106,6 +108,7 @@ def save_snapshot(snapshot: YangYinSnapshot, pipeline: YangYinPipeline = None):
         "yang_pct": snapshot.yang_pct,
         "yin_pct": snapshot.yin_pct,
         "updated_at": data_time,
+        "source": snapshot.source,
     }
     new_row = pd.DataFrame([row])
 
@@ -168,8 +171,14 @@ def load_prev_yangpu(pipeline: YangYinPipeline = None) -> float:
     if history_path.exists():
         try:
             hist = pd.read_parquet(history_path)
-            close_records = hist[hist["updated_at"].str.endswith("15:00", na=False)]
-            # 排除当天：盘中15:00快照也会写入"15:00"的updated_at
+            if "source" in hist.columns:
+                # 新记录按 source 标记；旧记录（source 为 NaN）退回 updated_at 以 "15:00" 结尾判定
+                legacy_close = hist["source"].isna() & hist["updated_at"].str.endswith("15:00", na=False)
+                close_records = hist[(hist["source"] == "market_close") | legacy_close]
+            else:
+                # 兼容旧数据（无 source 列）：退回 updated_at 以 "15:00" 结尾
+                close_records = hist[hist["updated_at"].str.endswith("15:00", na=False)]
+            # 排除当天
             close_records = close_records[close_records["trade_date"] < today_str]
             if not close_records.empty:
                 latest = close_records.sort_values("trade_date").iloc[-1]
@@ -354,6 +363,7 @@ def run_scan_intraday(
         yang_pct=round(yang_pct, 1),
         yin_pct=round(100 - yang_pct, 1),
         data_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
+        source="intraday",
     )
 
     # 金/银手指、红绿背景更新和SSE通知均移到 scheduler 中 save_snapshot 之后执行
