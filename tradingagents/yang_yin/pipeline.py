@@ -63,6 +63,8 @@ def _parse_tencent_realtime(raw: str) -> pd.DataFrame:
             pre_close = float(vals[4])
             if price <= 0:
                 continue
+            # 科创板(688/689)的 [36] 成交量腾讯已直接返回「股」，其余板块为「手」需 ×100
+            vol_scale = 1 if (code.startswith("sh688") or code.startswith("sh689")) else 100
             rows.append({
                 "ts_code": f"{code[2:]}.{code[:2].upper()}",
                 "price": price,
@@ -70,7 +72,7 @@ def _parse_tencent_realtime(raw: str) -> pd.DataFrame:
                 "high": float(vals[33]),
                 "low": float(vals[34]),
                 "pre_close": pre_close,
-                "vol": float(vals[36]) * 100 if vals[36] else 0.0,   # 手→股
+                "vol": float(vals[36]) * vol_scale if vals[36] else 0.0,
                 "amount": float(vals[37]) * 10000 if vals[37] else 0.0,  # 万元→元
                 "pct_chg": round((price - pre_close) / pre_close * 100, 2) if pre_close else 0.0,
             })
