@@ -1353,6 +1353,7 @@ export interface ScreenerFilter {
     radar_wave_max?: number | null
     candidate_limit?: number
     result_limit?: number
+    strategy?: string
 }
 
 export interface ScreenerResultItem {
@@ -1379,4 +1380,11 @@ export interface ScreenerResponse {
     total_filtered: number
     elapsed_ms: number
     data_date: string | null
+}
+
+export interface ScreenerStrategy {
+    key: string
+    name: string
+    description: string
+    filters: ScreenerFilter
 }

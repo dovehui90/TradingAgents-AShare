@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import ScreenerFilterPanel from '@/components/ScreenerFilter'
+import ScreenerStrategyButtons from '@/components/ScreenerStrategyButtons'
 import ScreenerTable from '@/components/ScreenerTable'
 import { api } from '@/services/api'
 import { useScreenerStore } from '@/stores/screenerStore'
-import type { ScreenerFilter, ScreenerResultItem } from '@/types'
+import type { ScreenerFilter, ScreenerResultItem, ScreenerStrategy } from '@/types'
 
 const GS_ORDER: Record<string, number> = { G: 0, G_zone: 1, S: 2, S_zone: 3 }
 
@@ -113,6 +114,15 @@ export default function Screener() {
         setError('')
     }
 
+    const handleStrategySelect = (strategy: ScreenerStrategy) => {
+        // 合并策略的信号维度 filters 到 store filter（保留 date / market_cap）
+        setFilterStore({ ...storeFilter, ...strategy.filters, strategy: strategy.key })
+        // 还没抓过结果时，触发一次搜索（需要已选日期）
+        if (allResults.length === 0) {
+            handleSearch()
+        }
+    }
+
     return (
         <div className="space-y-4">
             <div className="flex items-center gap-2">
@@ -123,6 +133,11 @@ export default function Screener() {
             <div className="flex flex-col lg:flex-row gap-4">
                 <div className="lg:w-64 shrink-0">
                     <div className="card lg:sticky lg:top-20 max-h-none lg:max-h-[calc(100vh-8rem)] overflow-y-auto">
+                        <ScreenerStrategyButtons
+                            active={storeFilter.strategy}
+                            loading={loading}
+                            onSelect={handleStrategySelect}
+                        />
                         <ScreenerFilterPanel
                             filter={storeFilter}
                             onChange={setFilterStore}

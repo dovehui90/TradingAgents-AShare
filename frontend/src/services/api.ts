@@ -1,4 +1,4 @@
-import type { AnalysisRequest, AnalysisResponse, BatchAnalyzeRequest, BatchAnalyzeResponse, BatchAnalyzeStatusResponse, Announcement, AuthUser, AuthVerifyResponse, JobStatus, AnalysisReport, KlineResponse, NiuxiongResponse, GSResponse, RadarResponse, CapitalFlowResponse, PositionResponse, VolumeWashResponse, FundFlowResponse, BollingerDeviationResponse, TrendStrengthResponse, SupportResistanceResponse, TdResponse, DarkPoolAnalysisResponse, LatestAnnouncementResponse, PortfolioImportState, PortfolioOverviewResponse, PortfolioPositionInput, Report, ReportDetail, ReportListResponse, RuntimeConfig, RuntimeConfigUpdate, RuntimeConfigUpdateResponse, RuntimeWarmupRequest, RuntimeWarmupResponse, WatchlistItem, WatchlistBatchResponse, ConceptBoard, ScheduledAnalysis, ScheduledBatchTriggerResponse, StockSearchResult, TrackingBoardResponse, UserToken, UserTokenCreateRequest, WecomWarmupRequest, WecomWarmupResponse, FeedbackItem, FeedbackListResponse, FeedbackUnreadResponse, BriefingDetailResponse, BriefingListResponse, YangYinHistoryPoint, GoldFingerPoint, RedGreenBgPoint, StrategyDecisionResponse, BiasAnalysisResponse, BiasSnapshotResponse, BoardConstituentsResponse, ScreenerFilter, ScreenerResponse } from '@/types'
+import type { AnalysisRequest, AnalysisResponse, BatchAnalyzeRequest, BatchAnalyzeResponse, BatchAnalyzeStatusResponse, Announcement, AuthUser, AuthVerifyResponse, JobStatus, AnalysisReport, KlineResponse, NiuxiongResponse, GSResponse, RadarResponse, CapitalFlowResponse, PositionResponse, VolumeWashResponse, FundFlowResponse, BollingerDeviationResponse, TrendStrengthResponse, SupportResistanceResponse, TdResponse, DarkPoolAnalysisResponse, LatestAnnouncementResponse, PortfolioImportState, PortfolioOverviewResponse, PortfolioPositionInput, Report, ReportDetail, ReportListResponse, RuntimeConfig, RuntimeConfigUpdate, RuntimeConfigUpdateResponse, RuntimeWarmupRequest, RuntimeWarmupResponse, WatchlistItem, WatchlistBatchResponse, ConceptBoard, ScheduledAnalysis, ScheduledBatchTriggerResponse, StockSearchResult, TrackingBoardResponse, UserToken, UserTokenCreateRequest, WecomWarmupRequest, WecomWarmupResponse, FeedbackItem, FeedbackListResponse, FeedbackUnreadResponse, BriefingDetailResponse, BriefingListResponse, YangYinHistoryPoint, GoldFingerPoint, RedGreenBgPoint, StrategyDecisionResponse, BiasAnalysisResponse, BiasSnapshotResponse, BoardConstituentsResponse, ScreenerFilter, ScreenerResponse, ScreenerStrategy } from '@/types'
 
 export function getBaseUrl(): string {
     const envUrl = (import.meta.env.VITE_API_URL as string) || ''
@@ -137,6 +137,10 @@ class ApiService {
             method: 'POST',
             body: JSON.stringify(filter),
         })
+    }
+
+    async screenerStrategies(): Promise<ScreenerStrategy[]> {
+        return this.request<ScreenerStrategy[]>('/v1/market/screener/strategies', { method: 'GET' })
     }
 
     async getPosition(symbol: string, startDate?: string, endDate?: string, period?: string, signal?: AbortSignal): Promise<PositionResponse> {
