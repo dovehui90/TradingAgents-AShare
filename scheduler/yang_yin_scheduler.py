@@ -18,9 +18,9 @@ MORNING_END = (11, 30)
 AFTERNOON_START = (13, 0)
 AFTERNOON_END = (15, 0)
 
-# 盘后计算时间
-POST_MARKET_HOUR = 16
-POST_MARKET_MINUTE = 5
+# 盘后计算时间（16:05 太早，tushare 日K 常未发布 → 挪到 17:30）
+POST_MARKET_HOUR = 17
+POST_MARKET_MINUTE = 30
 
 # 盘中快照间隔（分钟）
 INTRADAY_INTERVAL = 15
@@ -34,6 +34,23 @@ def _is_trading_time(now: datetime) -> bool:
 
 def _is_post_market_time(now: datetime) -> bool:
     return (now.hour, now.minute) >= (POST_MARKET_HOUR, POST_MARKET_MINUTE)
+
+
+def _next_intraday_action(now: datetime) -> tuple[float, bool]:
+    """返回 (等待秒数, 是否扫描)。
+
+    盘中：等待到下一个 15 分钟节点后扫描。跨小时、或下一个节点越过收盘(15:00)时，
+    只等待不扫描，由调用方重新判断——避免收盘后 15:15 误扫一次（旧机竞态根因）。
+    """
+    if not _is_trading_time(now):
+        return 60.0, False
+    next_minute = ((now.minute // INTRADAY_INTERVAL) + 1) * INTRADAY_INTERVAL
+    if next_minute >= 60:
+        return 60.0, False  # 跨小时，1 分钟后再检查
+    target = now.replace(minute=next_minute, second=5, microsecond=0)
+    if (target.hour, target.minute) > AFTERNOON_END:
+        return 60.0, False  # 下一个节点越过收盘，不再扫描
+    return max(1.0, (target - now).total_seconds()), True
 
 
 def _is_trading_day(date_str: str) -> bool:
@@ -81,25 +98,37 @@ async def _run_intraday_scan(trade_date: str):
         return None
 
 
+async def _update_daily_retryable(pipeline, trade_date, max_attempts=3, delay=120):
+    """update_daily 带重试：异常或返回 0 行（tushare 日K 发布延迟）都重试。
+
+    返回最终入库数。之前只对异常重试，0 行直接 break，导致数据迟到时盘后静默失败。
+    """
+    n = 0
+    for attempt in range(max_attempts):
+        try:
+            n = pipeline.update_daily(trade_date)
+        except Exception as e:
+            n = 0
+            logger.warning(f"update_daily 异常: {e}")
+        logger.info(f"update_daily: {n} 只入库 (attempt {attempt + 1}/{max_attempts})")
+        if n > 0:
+            return n
+        if attempt < max_attempts - 1:
+            logger.warning(f"update_daily 拿到 0 行（数据可能未发布），{delay}s 后重试")
+            await asyncio.sleep(delay)
+    return 0
+
+
 async def _run_post_market_scan(trade_date: str):
-    """盘后完整计算 + 存储。update_daily失败重试一次，全流程失败告警。"""
+    """盘后完整计算 + 存储。update_daily 空结果/失败重试，全流程失败告警。"""
     from tradingagents.yang_yin import YangYinPipeline, run_scan_v7, save_snapshot
 
     pipeline = YangYinPipeline()
 
-    # update_daily 带重试
-    for attempt in range(2):
-        try:
-            n = pipeline.update_daily(trade_date)
-            logger.info(f"update_daily: {n} 只入库")
-            break
-        except Exception as e:
-            if attempt == 0:
-                logger.warning(f"update_daily 失败，60s后重试: {e}")
-                await asyncio.sleep(60)
-            else:
-                logger.error(f"update_daily 重试仍失败: {e}")
-                return None
+    n = await _update_daily_retryable(pipeline, trade_date)
+    if n == 0:
+        logger.error(f"update_daily 重试后仍无数据 {trade_date}，跳过盘后")
+        return None
 
     # update_panel / feature_panel
     try:
@@ -126,11 +155,11 @@ async def _run_post_market_scan(trade_date: str):
 
 
 async def yang_yin_loop():
-    """阳谱定时循环 — 盘中每15分钟快照 + 盘后16:05完整计算。
+    """阳谱定时循环 — 盘中每15分钟快照 + 盘后17:30完整计算。
 
     由 scheduler/main.py 的 _startup() 调用，与主调度循环并行运行。
     """
-    logger.info("[阳谱] 定时循环启动 (盘中每15分, 盘后16:05)")
+    logger.info("[阳谱] 定时循环启动 (盘中每15分, 盘后17:30)")
 
     while True:
         try:
@@ -144,16 +173,10 @@ async def yang_yin_loop():
 
             # ── 盘中快照 ──
             if _is_trading_time(now):
-                # 对齐到整15分钟
-                next_minute = ((now.minute // INTRADAY_INTERVAL) + 1) * INTRADAY_INTERVAL
-                if next_minute >= 60:
-                    wait = 60  # 跨小时，等1分钟再检查
-                else:
-                    # 等待到下一个15分钟节点
-                    target = now.replace(minute=next_minute, second=5, microsecond=0)
-                    wait = max(1, (target - now).total_seconds())
+                wait, should_scan = _next_intraday_action(now)
                 await asyncio.sleep(wait)
-                await _run_intraday_scan(today_yyyymmdd)
+                if should_scan:
+                    await _run_intraday_scan(today_yyyymmdd)
                 continue
 
             # ── 盘后 ──

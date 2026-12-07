@@ -15,8 +15,9 @@ logger = logging.getLogger(__name__)
 
 CST = ZoneInfo("Asia/Shanghai")
 
-# 盘后重算时间：比阳谱的 16:05 稍晚，等 tushare 发布当日 adj_factor
+# 盘后重算时间：等 tushare 发布当日 adj_factor
 # （选股神器 K 线用 pro_bar(adj='qfq')，依赖 adj_factor，发布比 pro.daily 晚）
+# 阳谱盘后已挪到 17:30（见 yang_yin_scheduler.py），这里 17:00 用 adj_factor。
 POST_MARKET_HOUR = 17
 POST_MARKET_MINUTE = 0
 
