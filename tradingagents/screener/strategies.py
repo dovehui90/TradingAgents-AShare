@@ -22,27 +22,29 @@ STRATEGIES: dict[str, Strategy] = {
     "a": Strategy(
         key="a",
         name="周线趋势 + 日线金叉共振",
-        description="周线多头 + 日线刚金叉，顺势低吸，中长线波段",
+        description="周线多头 + 决策线上方 + 日线金叉，顺势低吸（回测：持有3日胜率60.4%）",
         filters=ScreenerFilter(
-            weekly_gs_signal="G_zone", bull_status="above", decision_status="above",
+            weekly_gs_signal="G_zone", decision_status="above",
             gs_signal="G", trend_status="to_red",
             position_zones=["low", "neutral"],
         ),
     ),
     "b": Strategy(
         key="b",
-        name="超卖反弹 / 底背离反转",
-        description="超卖后第一根反包，博恐慌见底反弹，短线快进快出",
+        name="超卖反弹（周线多头内）",
+        description="周线多头内超卖后站上轨道线，博见底反弹（回测：持有3日胜率66.0%）",
         filters=ScreenerFilter(
+            weekly_gs_signal="G_zone",
             position_zones=["oversold", "oversold_to_low"],
             orbit_status=["cross_up"], trend_status="to_red", gs_signal="G",
         ),
     ),
     "c": Strategy(
         key="c",
-        name="趋势突破 + 动量确认",
-        description="突破轨道线 + 刚金叉 + 刚翻红，追强势启动点",
+        name="趋势突破（周线多头内）",
+        description="周线多头内突破轨道线 + 刚金叉，追强势启动（回测：持有3日胜率58.0%）",
         filters=ScreenerFilter(
+            weekly_gs_signal="G_zone",
             orbit_status=["cross_up"], gs_signal="G",
             bull_status="above", decision_status="above", trend_status="to_red",
         ),
@@ -50,11 +52,11 @@ STRATEGIES: dict[str, Strategy] = {
     "d": Strategy(
         key="d",
         name="双级别多头中继",
-        description="周线+日线都在多头区间、趋势持红，稳健持有/回调加仓",
+        description="周线多头 + 日线金叉 + 趋势持红，稳健持有（回测：持有3日胜率51.3%，中继无强edge）",
         filters=ScreenerFilter(
-            weekly_gs_signal="G_zone", gs_signal="G_zone",
+            weekly_gs_signal="G_zone", gs_signal="G",
             bull_status="above", decision_status="above", trend_status="red_hold",
-            position_zones=["neutral", "high"],
+            position_zones=["neutral"],
         ),
     ),
 }
