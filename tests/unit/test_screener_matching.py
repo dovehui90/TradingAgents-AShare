@@ -29,3 +29,15 @@ def test_radar_range_excludes_none():
 
 def test_empty_filter_matches_anything():
     assert match_screener_filters({"anything": 1}, ScreenerFilter()) is True
+
+
+def test_gs_zone_expansion():
+    assert match_screener_filters({"gs_status": "G"}, ScreenerFilter(gs_signal="G_zone")) is True
+    assert match_screener_filters({"gs_status": "G_zone"}, ScreenerFilter(gs_signal="G_zone")) is True
+    assert match_screener_filters({"gs_status": "S"}, ScreenerFilter(gs_signal="G_zone")) is False
+
+
+def test_weekly_gs_zone_expansion():
+    assert match_screener_filters({"weekly_gs_status": "G"}, ScreenerFilter(weekly_gs_signal="G_zone")) is True
+    assert match_screener_filters({"weekly_gs_status": "G_zone"}, ScreenerFilter(weekly_gs_signal="G_zone")) is True
+    assert match_screener_filters({"weekly_gs_status": "S_zone"}, ScreenerFilter(weekly_gs_signal="G_zone")) is False

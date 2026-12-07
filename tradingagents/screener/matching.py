@@ -16,16 +16,28 @@ def match_screener_filters(item: dict, f: ScreenerFilter) -> bool:
         if pz not in f.position_zones and pt not in f.position_zones:
             return False
 
-    # GS signal
+    # GS signal（G_zone/S_zone 区间展开，与前端 matchFilter 一致）
     if f.gs_signal:
         gs = item.get("gs_status", "")
-        if gs != f.gs_signal:
+        if f.gs_signal == "G_zone":
+            if gs != "G" and gs != "G_zone":
+                return False
+        elif f.gs_signal == "S_zone":
+            if gs != "S" and gs != "S_zone":
+                return False
+        elif gs != f.gs_signal:
             return False
 
-    # Weekly GS signal（周线维度，独立于日线 GS）
+    # Weekly GS signal（同上区间展开）
     if f.weekly_gs_signal:
         wgs = item.get("weekly_gs_status", "")
-        if wgs != f.weekly_gs_signal:
+        if f.weekly_gs_signal == "G_zone":
+            if wgs != "G" and wgs != "G_zone":
+                return False
+        elif f.weekly_gs_signal == "S_zone":
+            if wgs != "S" and wgs != "S_zone":
+                return False
+        elif wgs != f.weekly_gs_signal:
             return False
 
     # Orbit status (multi-select OR)
