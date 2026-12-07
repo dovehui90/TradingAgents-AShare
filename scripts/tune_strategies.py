@@ -53,15 +53,17 @@ def main() -> None:
     ]
 
     holdings = [1, 3, 5, 10]
-    print(f"\n{'变体':24s} {'持有3日':>28s}  {'持有5日':>28s}", flush=True)
-    print("-" * 84, flush=True)
+    header = f"{'变体':24s}" + "".join(f"持有{n}日(胜率/均/样)".rjust(24) for n in holdings)
+    print("\n" + header, flush=True)
+    print("-" * len(header), flush=True)
     for name, f in variants:
         s = evaluate_strategy(df, f, holdings)
-        h3, h5 = s["hold_3"], s["hold_5"]
-        w3 = f"{h3['win_rate']:.1%}" if h3["win_rate"] is not None else "N/A"
-        w5 = f"{h5['win_rate']:.1%}" if h5["win_rate"] is not None else "N/A"
-        print(f"{name:24s} 胜率{w3}/均{h3['avg_return']:+.2%}/样{h3['samples']:<6d}"
-              f"  胜率{w5}/均{h5['avg_return']:+.2%}/样{h5['samples']}", flush=True)
+        row = f"{name:24s}"
+        for n in holdings:
+            h = s[f"hold_{n}"]
+            w = f"{h['win_rate']:.1%}" if h["win_rate"] is not None else "N/A"
+            row += f"{w}/{h['avg_return']:+.2%}/{h['samples']}".rjust(24)
+        print(row, flush=True)
 
 
 if __name__ == "__main__":
