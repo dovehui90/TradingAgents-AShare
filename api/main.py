@@ -75,6 +75,7 @@ from tradingagents.dataflows.interface import route_to_vendor
 from tradingagents.graph.intent_parser import parse_intent as _parse_intent
 from tradingagents.agents.utils.context_utils import USER_CONTEXT_KEYS, normalize_user_context
 from tradingagents.agents.utils.agent_states import current_tracker_var
+from tradingagents.screener.matching import match_screener_filters as _match_screener_filters
 
 
 def _cors_allow_origins() -> list[str]:
@@ -3879,58 +3880,6 @@ def _compute_signal_history(code: str, fetch_if_missing: bool = False, max_days:
         logger.debug(f"[weekly gs] failed: {e}", exc_info=True)
 
     return rows[-max_days:]
-
-
-def _match_screener_filters(item: dict, f: ScreenerFilter) -> bool:
-    """Check if a single stock result matches all non‑empty filter conditions."""
-    # Position zones (multi-select OR; 静态档位或单日转变命中任一即通过)
-    if f.position_zones:
-        pz = item.get("position_zone")
-        pt = item.get("position_transition")
-        if pz not in f.position_zones and pt not in f.position_zones:
-            return False
-
-    # GS signal
-    if f.gs_signal:
-        gs = item.get("gs_status", "")
-        if gs != f.gs_signal:
-            return False
-
-    # Weekly GS signal（周线维度，独立于日线 GS）
-    if f.weekly_gs_signal:
-        wgs = item.get("weekly_gs_status", "")
-        if wgs != f.weekly_gs_signal:
-            return False
-
-    # Orbit status (multi-select OR)
-    if f.orbit_status:
-        os_ = item.get("orbit_status", "")
-        if os_ not in f.orbit_status:
-            return False
-
-    # Decision line
-    if f.decision_status:
-        if item.get("decision_status") != f.decision_status:
-            return False
-
-    # Bull line
-    if f.bull_status:
-        if item.get("bull_status") != f.bull_status:
-            return False
-
-    # Trend
-    if f.trend_status:
-        if item.get("trend_status") != f.trend_status:
-            return False
-
-    # Radar wave range
-    rw = item.get("radar_wave")
-    if f.radar_wave_min is not None and (rw is None or rw < f.radar_wave_min):
-        return False
-    if f.radar_wave_max is not None and (rw is None or rw > f.radar_wave_max):
-        return False
-
-    return True
 
 
 @app.post("/v1/market/screener", response_model=ScreenerResponse)
