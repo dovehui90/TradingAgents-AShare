@@ -6,8 +6,10 @@
 字段取值必须落在 match_screener_filters 支持范围内（见单测校验）。
 
 回测结论（4203 只股票 / 215 个交易日，持有 1/3/5/10 日胜率）：
-- 最佳持有期 1-3 日，随持有期拉长胜率单调衰减，10 日基本失去优势（短线择时信号）。
-- 周线多头（weekly_gs_signal=G_zone）是唯一核心 edge。
+- 周线多头（weekly_gs_signal=G_zone）是唯一核心 edge（去掉直接崩）。
+- 最佳持有期 1-3 日，随持有期拉长胜率单调衰减（短线择时信号）。
+- 关键发现：站上轨道线（above2）后低吸强于当天突破（cross_up）；
+  其中「决策线下方」decision_status=below 是极早期底部启动点，胜率最高但样本少。
 """
 from dataclasses import dataclass
 
@@ -25,12 +27,11 @@ class Strategy:
 STRATEGIES: dict[str, Strategy] = {
     "a": Strategy(
         key="a",
-        name="周线趋势 + 日线金叉共振",
-        description="周线多头 + 决策线上方 + 日线金叉，顺势低吸（回测：持有1/3/5/10日胜率59.3%/60.4%/53.3%/46.7%，短线1-3日最佳）",
+        name="站上轨道线后低吸（周线多头内）",
+        description="周线多头 + 日线金叉 + 站上轨道线后回踩低位低吸，不去追突破当天（回测：持有1/3/5/10日胜率62.6%/69.8%/60.7%/50.4%，短线1-3日最佳）",
         filters=ScreenerFilter(
-            weekly_gs_signal="G_zone", decision_status="above",
-            gs_signal="G", trend_status="to_red",
-            position_zones=["low", "neutral"],
+            weekly_gs_signal="G_zone", gs_signal="G", trend_status="to_red",
+            position_zones=["low", "neutral"], orbit_status=["above2"],
         ),
     ),
     "b": Strategy(
@@ -45,22 +46,22 @@ STRATEGIES: dict[str, Strategy] = {
     ),
     "c": Strategy(
         key="c",
-        name="趋势突破（周线多头内）",
-        description="周线多头内突破轨道线 + 刚金叉，追强势启动（回测：持有1/3/5/10日胜率58.1%/58.0%/51.5%/46.4%，短线1-3日最佳）",
+        name="极早期底部启动（决策线下方）",
+        description="站上轨道线但仍在决策线(EMA39)下方 + 14周期低位，极早期启动点（回测：持有1/3/5/10日胜率75.1%/95.8%/86.1%/64.0%，样本少192个需警惕过拟合）",
         filters=ScreenerFilter(
-            weekly_gs_signal="G_zone",
-            orbit_status=["cross_up"], gs_signal="G",
-            bull_status="above", decision_status="above", trend_status="to_red",
+            weekly_gs_signal="G_zone", gs_signal="G", trend_status="to_red",
+            position_zones=["low", "neutral"], orbit_status=["above2"],
+            decision_status="below",
         ),
     ),
     "d": Strategy(
         key="d",
-        name="双级别多头中继",
-        description="周线多头 + 日线金叉 + 趋势持红，稳健持有（回测：持有1/3/5/10日胜率50.0%/51.3%/45.6%/37.9%，中继无强edge）",
+        name="站上轨道线当天突破",
+        description="周线多头 + 日线金叉 + 当天上穿轨道线且处低位，突破追涨（回测：持有1/3/5/10日胜率60.0%/60.5%/53.8%/47.2%）",
         filters=ScreenerFilter(
-            weekly_gs_signal="G_zone", gs_signal="G",
-            bull_status="above", decision_status="above", trend_status="red_hold",
-            position_zones=["neutral"],
+            weekly_gs_signal="G_zone", orbit_status=["cross_up"], gs_signal="G",
+            decision_status="above", trend_status="to_red",
+            position_zones=["low", "neutral"],
         ),
     ),
 }
