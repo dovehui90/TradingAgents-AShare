@@ -41,3 +41,16 @@ def test_weekly_gs_zone_expansion():
     assert match_screener_filters({"weekly_gs_status": "G"}, ScreenerFilter(weekly_gs_signal="G_zone")) is True
     assert match_screener_filters({"weekly_gs_status": "G_zone"}, ScreenerFilter(weekly_gs_signal="G_zone")) is True
     assert match_screener_filters({"weekly_gs_status": "S_zone"}, ScreenerFilter(weekly_gs_signal="G_zone")) is False
+
+
+def test_position_index_range():
+    assert match_screener_filters({"position_index": 8.0}, ScreenerFilter(position_index_max=10)) is True
+    assert match_screener_filters({"position_index": 15.0}, ScreenerFilter(position_index_max=10)) is False
+    assert match_screener_filters({"position_index": None}, ScreenerFilter(position_index_max=10)) is False
+    assert match_screener_filters({"position_index": 30.0}, ScreenerFilter(position_index_min=10, position_index_max=50)) is True
+
+
+def test_orbit_dist_range():
+    assert match_screener_filters({"orbit_dist": -1.5}, ScreenerFilter(orbit_dist_min=-3, orbit_dist_max=0)) is True
+    assert match_screener_filters({"orbit_dist": -5.0}, ScreenerFilter(orbit_dist_min=-3, orbit_dist_max=0)) is False
+    assert match_screener_filters({"orbit_dist": None}, ScreenerFilter(orbit_dist_min=-3)) is False

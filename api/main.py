@@ -3829,6 +3829,7 @@ def _compute_signal_history(code: str, fetch_if_missing: bool = False, max_days:
     bull_v = nx["bull_line"].values
     orbit_v = nx["orbit_line"].values
     zones_v = pos["zone"].astype(str).tolist()
+    pos_idx_v = pos["position_index"].values
     gs_buy_v = gs["gs_buy"].fillna(False).astype(bool).tolist()
     gs_sell_v = gs["gs_sell"].fillna(False).astype(bool).tolist()
     trend_v = ts["trend_strength"].fillna(0).values
@@ -3856,6 +3857,7 @@ def _compute_signal_history(code: str, fetch_if_missing: bool = False, max_days:
         trend_strength=trend_v[s:],
         radar_wave=radar_v[s:],
         symbol=symbol,
+        position_index=pos_idx_v[s:],
     )
 
     # 周线 GS：日线聚合周线后算，映射回每个交易日（同周各日共享该周状态）。
@@ -4026,7 +4028,8 @@ def stock_screener(
                 if h:
                     for field in ("price", "change_pct", "position_zone", "position_transition",
                                   "decision_status", "bull_status", "orbit_status",
-                                  "gs_status", "weekly_gs_status", "trend_status", "radar_wave"):
+                                  "gs_status", "weekly_gs_status", "trend_status", "radar_wave",
+                                  "position_index", "orbit_dist"):
                         if field in h:
                             r[field] = h[field]
 

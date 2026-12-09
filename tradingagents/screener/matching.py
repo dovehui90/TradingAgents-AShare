@@ -68,4 +68,18 @@ def match_screener_filters(item: dict, f: ScreenerFilter) -> bool:
     if f.radar_wave_max is not None and (rw is None or rw > f.radar_wave_max):
         return False
 
+    # Position index range（连续 0-100）
+    pi = item.get("position_index")
+    if f.position_index_min is not None and (pi is None or pi < f.position_index_min):
+        return False
+    if f.position_index_max is not None and (pi is None or pi > f.position_index_max):
+        return False
+
+    # Orbit distance range（连续 %，负=贴线下方）
+    od = item.get("orbit_dist")
+    if f.orbit_dist_min is not None and (od is None or od < f.orbit_dist_min):
+        return False
+    if f.orbit_dist_max is not None and (od is None or od > f.orbit_dist_max):
+        return False
+
     return True

@@ -1351,6 +1351,10 @@ export interface ScreenerFilter {
     trend_status?: string
     radar_wave_min?: number | null
     radar_wave_max?: number | null
+    position_index_min?: number | null
+    position_index_max?: number | null
+    orbit_dist_min?: number | null
+    orbit_dist_max?: number | null
     candidate_limit?: number
     result_limit?: number
     strategy?: string
@@ -1371,6 +1375,8 @@ export interface ScreenerResultItem {
     bull_status: string | null
     trend_status: string | null
     radar_wave: number | null
+    position_index: number | null
+    orbit_dist: number | null
     concepts: string | null
 }
 

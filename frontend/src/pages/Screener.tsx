@@ -61,6 +61,10 @@ function matchFilter(r: ScreenerResultItem, f: ScreenerFilter): boolean {
     if (f.trend_status && r.trend_status !== f.trend_status) return false
     if (f.radar_wave_min != null && (r.radar_wave == null || r.radar_wave < f.radar_wave_min)) return false
     if (f.radar_wave_max != null && (r.radar_wave == null || r.radar_wave > f.radar_wave_max)) return false
+    if (f.position_index_min != null && (r.position_index == null || r.position_index < f.position_index_min)) return false
+    if (f.position_index_max != null && (r.position_index == null || r.position_index > f.position_index_max)) return false
+    if (f.orbit_dist_min != null && (r.orbit_dist == null || r.orbit_dist < f.orbit_dist_min)) return false
+    if (f.orbit_dist_max != null && (r.orbit_dist == null || r.orbit_dist > f.orbit_dist_max)) return false
     return true
 }
 

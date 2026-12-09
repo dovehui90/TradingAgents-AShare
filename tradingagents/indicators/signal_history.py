@@ -68,6 +68,7 @@ def derive_daily_signals(
     trend_strength,
     radar_wave,
     symbol,
+    position_index=None,
 ) -> list:
     """从各指标全序列中逐日抽取所有维度信号。
 
@@ -78,12 +79,13 @@ def derive_daily_signals(
         dates: 等长序列，日期（YYYY-MM-DD 字符串或可 str 化）。
         close/decision_line/bull_line/orbit_line/zones/gs_buy/gs_sell/
         trend_strength/radar_wave: 等长序列，各指标逐日值。
+        position_index: 可选，位置指标连续值序列（不传则不产出该字段）。
         symbol: 股票代码。
 
     Returns:
         [{date, symbol, price, change_pct, position_zone, position_transition,
           decision_status, bull_status, orbit_status, gs_status, trend_status,
-          radar_wave}, ...]
+          radar_wave, orbit_dist, position_index}, ...]
     """
     n = len(dates)
     rows: list = []
@@ -145,6 +147,16 @@ def derive_daily_signals(
         # 主力雷达
         rw = round(float(radar_wave[i]), 2) if not _missing(radar_wave[i]) else None
 
+        # 轨道线乖离（连续 %，负=贴线下方/跌破，供浅回踩按 -3~0 区间筛选）
+        orbit_dist = None
+        if (not _missing(o)) and (not _missing(c)) and o != 0:
+            orbit_dist = round(float((c - o) / o * 100), 2)
+
+        # 位置指标连续值（0-100，14 周期滚动分位 EMA，供深回踩 pos<10 筛选）
+        pos_idx = None
+        if position_index is not None and not _missing(position_index[i]):
+            pos_idx = round(float(position_index[i]), 2)
+
         rows.append({
             "date": str(dates[i]),
             "symbol": symbol,
@@ -158,6 +170,8 @@ def derive_daily_signals(
             "gs_status": gs_status,
             "trend_status": trend_status,
             "radar_wave": rw,
+            "orbit_dist": orbit_dist,
+            "position_index": pos_idx,
         })
     return rows
 

@@ -314,6 +314,10 @@ class ScreenerFilter(BaseModel):
     trend_status: Optional[str] = None                # to_red / to_green / red_hold / green_hold
     radar_wave_min: Optional[float] = None
     radar_wave_max: Optional[float] = None
+    position_index_min: Optional[float] = None        # 位置指标连续值下界（0-100）
+    position_index_max: Optional[float] = None        # 位置指标连续值上界（0-100）
+    orbit_dist_min: Optional[float] = None            # 轨道线乖离下界（%，负=贴线下方）
+    orbit_dist_max: Optional[float] = None            # 轨道线乖离上界（%，负=贴线下方）
     candidate_limit: int = 300
     result_limit: int = 100
 
@@ -333,6 +337,8 @@ class ScreenerResultItem(BaseModel):
     bull_status: Optional[str] = None
     trend_status: Optional[str] = None
     radar_wave: Optional[float] = None
+    position_index: Optional[float] = None            # 位置指标连续值 0-100
+    orbit_dist: Optional[float] = None                # 轨道线乖离连续 %，负=贴线下方
     concepts: Optional[str] = None                    # 概念/行业，逗号分隔
 
 

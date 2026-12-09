@@ -14,7 +14,7 @@ _ALLOWED = {
 
 
 def test_four_strategies_present():
-    assert set(STRATEGIES) == {"a", "b", "c", "d"}
+    assert set(STRATEGIES) == {"a", "c", "d", "shallow", "deep"}
 
 
 def test_each_strategy_has_name_and_description():
@@ -41,6 +41,23 @@ def test_get_strategy_unknown_returns_none():
 
 def test_list_strategies_shape():
     ls = list_strategies()
-    assert len(ls) == 4
+    assert len(ls) == 5
     assert {"key", "name", "description", "filters"} <= set(ls[0])
     assert isinstance(ls[0]["filters"], dict)
+
+
+def test_deep_shallow_continuous_thresholds():
+    """深回踩/浅回踩依赖的连续阈值落地正确（position_index / orbit_dist / radar_wave）。"""
+    deep = STRATEGIES["deep"].filters
+    assert deep.weekly_gs_signal == "S_zone"
+    assert deep.gs_signal == "S_zone"
+    assert deep.orbit_status == ["below2"]
+    assert deep.position_index_max == 10
+    assert deep.radar_wave_max == 0.45
+
+    shallow = STRATEGIES["shallow"].filters
+    assert shallow.weekly_gs_signal == "G_zone"
+    assert shallow.position_index_min == 10
+    assert shallow.position_index_max == 50
+    assert shallow.orbit_dist_min == -3
+    assert shallow.orbit_dist_max == 0

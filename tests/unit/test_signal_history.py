@@ -17,6 +17,7 @@ def _make(dates, close, **kw):
         orbit_line=arr(kw.get("orbit", 10.2)), zones=kw.get("zones", ["low"] * n),
         gs_buy=kw.get("gs_buy", [False] * n), gs_sell=kw.get("gs_sell", [False] * n),
         trend_strength=kw.get("trend", [1.0] * n), radar_wave=kw.get("radar", [0.5] * n),
+        position_index=arr(kw.get("position_index")),
         symbol="600089.SH",
     )
 
@@ -93,6 +94,18 @@ class TestDeriveDailySignals:
         rows = derive_daily_signals(**args)
         assert rows[0]["decision_status"] is None
         assert rows[0]["orbit_status"] is None
+
+    def test_continuous_position_index_and_orbit_dist(self):
+        dates = ["2026-09-14", "2026-09-15", "2026-09-16"]
+        args = _make(dates, close=[10.0, 10.0, 9.9], orbit=10.0,
+                     position_index=[5.0, 8.5, 12.3])
+        rows = derive_daily_signals(**args)
+        # i=1：orbit_dist = (10.0-10.0)/10.0*100 = 0.0；pos=8.5
+        assert rows[0]["position_index"] == 8.5
+        assert rows[0]["orbit_dist"] == 0.0
+        # i=2：orbit_dist = (9.9-10.0)/10.0*100 = -1.0；pos=12.3
+        assert rows[1]["position_index"] == 12.3
+        assert rows[1]["orbit_dist"] == -1.0
 
 
 class TestSignalHistoryStorage:
