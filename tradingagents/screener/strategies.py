@@ -12,6 +12,9 @@
   其中「决策线下方」decision_status=below 是极早期底部启动点，胜率最高但样本少。
 - 回踩两条签名（连续 position_index / orbit_dist 调优）：
   浅回踩（周线多头 + pos10~50 + od-3~0）正期望；深回踩（周线空头超卖接飞刀）负期望。
+- A 策略 position 下界从 20 抬到 30（连续 position_index 30~60）：
+  3/5/10 日胜率 +0.3~0.5pt、均收益同升，剔掉 pos20~30 易破位票，改善落在长持有期。
+  注意：A/C/D 依赖「当天金叉/翻红/上穿」等新鲜信号，日度命中稀疏（0~几只），属正常。
 """
 from dataclasses import dataclass
 
@@ -30,10 +33,10 @@ STRATEGIES: dict[str, Strategy] = {
     "a": Strategy(
         key="a",
         name="站上轨道线后低吸（周线多头内）",
-        description="周线多头 + 日线金叉 + 站上轨道线后回踩低位低吸，不去追突破当天（回测：持有1/3/5/10日胜率62.6%/69.8%/60.7%/50.4%，短线1-3日最佳）",
+        description="周线多头 + 日线金叉 + 站上轨道线后回踩低位低吸（位置下界抬到30防深跌），不去追突破当天。全市场回测1/3/5/10日胜率62.5%/70.1%/61.2%/50.9%，短线1-3日最佳",
         filters=ScreenerFilter(
             weekly_gs_signal="G_zone", gs_signal="G", trend_status="to_red",
-            position_zones=["low", "neutral"], orbit_status=["above2"],
+            position_index_min=30, position_index_max=60, orbit_status=["above2"],
         ),
     ),
     "shallow": Strategy(

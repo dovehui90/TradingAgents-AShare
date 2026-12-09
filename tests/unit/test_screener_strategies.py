@@ -61,3 +61,17 @@ def test_deep_shallow_continuous_thresholds():
     assert shallow.position_index_max == 50
     assert shallow.orbit_dist_min == -3
     assert shallow.orbit_dist_max == 0
+
+
+def test_a_position_index_floor_30():
+    """A 策略 position 下界抬到 30（连续区间替代离散 low/neutral），其余新鲜信号签名不变。"""
+    a = STRATEGIES["a"].filters
+    assert a.weekly_gs_signal == "G_zone"
+    assert a.gs_signal == "G"
+    assert a.trend_status == "to_red"
+    assert a.orbit_status == ["above2"]
+    # 连续 position_index 下界 30（等价 20~60 的 low+neutral，抬下界防深跌）
+    assert a.position_index_min == 30
+    assert a.position_index_max == 60
+    # 不再用离散 position_zones
+    assert a.position_zones is None
