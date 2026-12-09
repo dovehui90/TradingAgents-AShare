@@ -5,6 +5,7 @@ import ScreenerStrategyButtons from '@/components/ScreenerStrategyButtons'
 import ScreenerTable from '@/components/ScreenerTable'
 import { api } from '@/services/api'
 import { useScreenerStore } from '@/stores/screenerStore'
+import { mergeStrategyFilter } from '@/utils/screener'
 import type { ScreenerFilter, ScreenerResultItem, ScreenerStrategy } from '@/types'
 
 const GS_ORDER: Record<string, number> = { G: 0, G_zone: 1, S: 2, S_zone: 3 }
@@ -119,8 +120,8 @@ export default function Screener() {
     }
 
     const handleStrategySelect = (strategy: ScreenerStrategy) => {
-        // 合并策略的信号维度 filters 到 store filter（保留 date / market_cap）
-        setFilterStore({ ...storeFilter, ...strategy.filters, strategy: strategy.key })
+        // 仅保留搜索范围维度，信号维度整体替换（否则切换策略时残留字段会叠加成空集）
+        setFilterStore(mergeStrategyFilter(storeFilter, strategy))
         // 还没抓过结果时，触发一次搜索（需要已选日期）
         if (allResults.length === 0) {
             handleSearch()
