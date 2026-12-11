@@ -107,6 +107,29 @@ class TestDeriveDailySignals:
         assert rows[1]["position_index"] == 12.3
         assert rows[1]["orbit_dist"] == -1.0
 
+    def test_box_fields_flow_through(self):
+        import math
+        dates = ["2026-09-14", "2026-09-15", "2026-09-16"]
+        args = _make(dates, close=[10.0, 10.0, 9.9], orbit=10.0)
+        args["box_amplitude"] = [74.2, 74.2, 74.2]
+        args["box_efficiency"] = [0.016, 0.016, 0.016]
+        args["box_position"] = [25.0, 25.0, math.nan]
+        rows = derive_daily_signals(**args)
+        # i=1：箱体字段透传
+        assert rows[0]["box_amplitude"] == 74.2
+        assert rows[0]["box_efficiency"] == 0.016
+        assert rows[0]["box_position"] == 25.0
+        # i=2：NaN → None
+        assert rows[1]["box_position"] is None
+
+    def test_box_fields_absent_by_default(self):
+        dates = ["2026-09-14", "2026-09-15"]
+        args = _make(dates, close=[10.0, 11.0])
+        rows = derive_daily_signals(**args)
+        assert rows[0]["box_amplitude"] is None
+        assert rows[0]["box_efficiency"] is None
+        assert rows[0]["box_position"] is None
+
 
 class TestSignalHistoryStorage:
     """save_signal_history / load_signal_history 往返（重点验证 None 不变成 NaN）。"""

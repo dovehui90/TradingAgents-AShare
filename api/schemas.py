@@ -318,6 +318,11 @@ class ScreenerFilter(BaseModel):
     position_index_max: Optional[float] = None        # 位置指标连续值上界（0-100）
     orbit_dist_min: Optional[float] = None            # 轨道线乖离下界（%，负=贴线下方）
     orbit_dist_max: Optional[float] = None            # 轨道线乖离上界（%，负=贴线下方）
+    box_amplitude_min: Optional[float] = None         # 箱体振幅%下界（480日）
+    box_amplitude_max: Optional[float] = None         # 箱体振幅%上界（480日）
+    box_efficiency_max: Optional[float] = None        # Kaufman 效率比上界（0~1，横盘判据）
+    box_position_min: Optional[float] = None          # 箱内位置下界（0~100）
+    box_position_max: Optional[float] = None          # 箱内位置上界（0~100）
     candidate_limit: int = 300
     result_limit: int = 100
 
@@ -339,6 +344,9 @@ class ScreenerResultItem(BaseModel):
     radar_wave: Optional[float] = None
     position_index: Optional[float] = None            # 位置指标连续值 0-100
     orbit_dist: Optional[float] = None                # 轨道线乖离连续 %，负=贴线下方
+    box_amplitude: Optional[float] = None             # 箱体振幅%（480日）
+    box_efficiency: Optional[float] = None            # Kaufman 效率比（0~1，横盘）
+    box_position: Optional[float] = None              # 箱内位置 0~100（0=箱底，100=箱顶）
     concepts: Optional[str] = None                    # 概念/行业，逗号分隔
 
 

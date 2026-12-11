@@ -1,7 +1,7 @@
 # tradingagents/screener/strategies.py
 """选股神器「一键策略」注册表。
 
-5 个策略的指标参数由 scripts/backtest_strategies.py 离线回测调优后写死。
+6 个策略的指标参数由 scripts/backtest_strategies.py 离线回测调优后写死。
 这里的 filters 只用信号维度字段（日期/市值由用户在前端单独选），
 字段取值必须落在 match_screener_filters 支持范围内（见单测校验）。
 
@@ -78,6 +78,14 @@ STRATEGIES: dict[str, Strategy] = {
             position_zones=["low", "neutral"],
         ),
     ),
+    "e": Strategy(
+        key="e",
+        name="箱体震荡股池",
+        description="识别2年横盘箱体震荡的票（480日振幅40~200%且Kaufman效率比≤0.05），标注当前箱内位置（0=箱底/100=箱顶）。⚠️ 纯形态观察池：全市场回测证明「箱内位置」无择时正期望（箱底45.7% vs 箱中39.4%，均<50%），仅供人工盯盘/波段参考，不做买卖信号",
+        filters=ScreenerFilter(
+            box_amplitude_min=40, box_amplitude_max=200, box_efficiency_max=0.05,
+        ),
+    ),
 }
 
 
@@ -86,7 +94,7 @@ def get_strategy(key: str) -> Strategy | None:
 
 
 def list_strategies() -> list[dict]:
-    """返回 4 个策略（含完整 filters dict，供前端应用）。"""
+    """返回 6 个策略（含完整 filters dict，供前端应用）。"""
     return [
         {
             "key": s.key,

@@ -54,3 +54,29 @@ def test_orbit_dist_range():
     assert match_screener_filters({"orbit_dist": -1.5}, ScreenerFilter(orbit_dist_min=-3, orbit_dist_max=0)) is True
     assert match_screener_filters({"orbit_dist": -5.0}, ScreenerFilter(orbit_dist_min=-3, orbit_dist_max=0)) is False
     assert match_screener_filters({"orbit_dist": None}, ScreenerFilter(orbit_dist_min=-3)) is False
+
+
+def test_box_amplitude_range():
+    assert match_screener_filters({"box_amplitude": 74.0}, ScreenerFilter(box_amplitude_min=40, box_amplitude_max=200)) is True
+    assert match_screener_filters({"box_amplitude": 250.0}, ScreenerFilter(box_amplitude_max=200)) is False
+    assert match_screener_filters({"box_amplitude": 20.0}, ScreenerFilter(box_amplitude_min=40)) is False
+    assert match_screener_filters({"box_amplitude": None}, ScreenerFilter(box_amplitude_min=40)) is False
+
+
+def test_box_efficiency_max():
+    assert match_screener_filters({"box_efficiency": 0.02}, ScreenerFilter(box_efficiency_max=0.05)) is True
+    assert match_screener_filters({"box_efficiency": 0.30}, ScreenerFilter(box_efficiency_max=0.05)) is False
+    assert match_screener_filters({"box_efficiency": None}, ScreenerFilter(box_efficiency_max=0.05)) is False
+
+
+def test_box_position_range():
+    assert match_screener_filters({"box_position": 15.0}, ScreenerFilter(box_position_max=25)) is True
+    assert match_screener_filters({"box_position": 60.0}, ScreenerFilter(box_position_max=25)) is False
+    assert match_screener_filters({"box_position": None}, ScreenerFilter(box_position_max=25)) is False
+
+
+def test_box_pool_matches_combined():
+    """箱体股池策略：振幅+效率比同时命中。"""
+    item = {"box_amplitude": 85.0, "box_efficiency": 0.008, "box_position": 58.0}
+    f = ScreenerFilter(box_amplitude_min=40, box_amplitude_max=200, box_efficiency_max=0.05)
+    assert match_screener_filters(item, f) is True

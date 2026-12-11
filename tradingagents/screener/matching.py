@@ -82,4 +82,23 @@ def match_screener_filters(item: dict, f: ScreenerFilter) -> bool:
     if f.orbit_dist_max is not None and (od is None or od > f.orbit_dist_max):
         return False
 
+    # Box amplitude range（480日箱体振幅%）
+    ba = item.get("box_amplitude")
+    if f.box_amplitude_min is not None and (ba is None or ba < f.box_amplitude_min):
+        return False
+    if f.box_amplitude_max is not None and (ba is None or ba > f.box_amplitude_max):
+        return False
+
+    # Box efficiency（Kaufman 效率比，0~1，横盘判据）
+    be = item.get("box_efficiency")
+    if f.box_efficiency_max is not None and (be is None or be > f.box_efficiency_max):
+        return False
+
+    # Box position range（箱内位置 0~100）
+    bp = item.get("box_position")
+    if f.box_position_min is not None and (bp is None or bp < f.box_position_min):
+        return False
+    if f.box_position_max is not None and (bp is None or bp > f.box_position_max):
+        return False
+
     return True

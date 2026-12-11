@@ -15,6 +15,11 @@ logger = logging.getLogger(__name__)
 CACHE_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "screener_cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
+# K 线缓存拉取天数：约 560 交易日，覆盖 480 日箱体窗口 + 60 日历史回看。
+SCREENER_KLINE_DAYS = 700
+# 箱体窗口最小交易日数：缓存少于该数不判箱体（新股/升级前旧缓存）。
+BOX_MIN_BARS = 480
+
 # 缓存有效期：盘中数据 2 小时过期（盘中价持续变动）
 _CACHE_TTL_DAY = 7200   # 2 hours during trading
 # 收盘判定时间点（含 45 分钟缓冲，避免收盘后数据源尚未更新时误判）
@@ -127,7 +132,7 @@ def _is_kline_content_stale(df) -> bool:
     return last < expected
 
 
-def get_kline(symbol: str, days: int = 250, fetch_if_missing: bool = True) -> Optional[pd.DataFrame]:
+def get_kline(symbol: str, days: int = SCREENER_KLINE_DAYS, fetch_if_missing: bool = True) -> Optional[pd.DataFrame]:
     """Get K-line data from cache, or fetch + cache if stale or missing.
 
     fetch_if_missing=False 时只读缓存，缓存缺失/过期直接返回 None，绝不触发网络抓取。
@@ -141,7 +146,12 @@ def get_kline(symbol: str, days: int = 250, fetch_if_missing: bool = True) -> Op
             if not df.empty and "close" in df.columns:
                 # 内容校验：mtime 新但数据日期落后（假新鲜）也判过期，走下方重抓/None 逻辑
                 if not _is_kline_content_stale(df):
-                    return df.tail(days)
+                    if len(df) >= BOX_MIN_BARS:
+                        return df.tail(days)
+                    # 历史不足（升级前旧缓存仅 250 日）：无抓取权限时返回现有短数据
+                    # （其他指标照常，箱体字段为 None），否则落到下方重抓更长历史。
+                    if not fetch_if_missing:
+                        return df
         except Exception as e:
             logger.warning(f"[file read] failed: {e}", exc_info=True)
 

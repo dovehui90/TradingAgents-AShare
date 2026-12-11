@@ -1355,6 +1355,11 @@ export interface ScreenerFilter {
     position_index_max?: number | null
     orbit_dist_min?: number | null
     orbit_dist_max?: number | null
+    box_amplitude_min?: number | null
+    box_amplitude_max?: number | null
+    box_efficiency_max?: number | null
+    box_position_min?: number | null
+    box_position_max?: number | null
     candidate_limit?: number
     result_limit?: number
     strategy?: string
@@ -1377,6 +1382,9 @@ export interface ScreenerResultItem {
     radar_wave: number | null
     position_index: number | null
     orbit_dist: number | null
+    box_amplitude: number | null
+    box_efficiency: number | null
+    box_position: number | null
     concepts: string | null
 }
 

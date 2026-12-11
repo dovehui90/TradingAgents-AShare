@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { ScreenerResultItem } from '@/types'
@@ -49,17 +49,24 @@ interface Props {
     dataDate: string | null
 }
 
+// 箱内位置（0=箱底，100=箱顶）：<33 箱底 / 33~67 箱中 / >67 箱顶
+function boxPositionLabel(v: number | null): string {
+    if (v == null) return '-'
+    const label = v <= 33 ? '箱底' : v >= 67 ? '箱顶' : '箱中'
+    return `${label} ${v.toFixed(0)}%`
+}
+
 export default function ScreenerTable({ results, totalCandidates, totalFiltered, elapsedMs, dataDate }: Props) {
     const navigate = useNavigate()
     const [page, setPage] = useState(1)
     const totalPages = Math.max(1, Math.ceil(results.length / PAGE_SIZE))
+    // results 变少时把页码收敛回有效范围（不在 effect 里同步 setState）
+    const curPage = Math.min(page, totalPages)
 
     const pageResults = useMemo(() => {
-        const start = (page - 1) * PAGE_SIZE
+        const start = (curPage - 1) * PAGE_SIZE
         return results.slice(start, start + PAGE_SIZE)
-    }, [results, page])
-
-    useEffect(() => { setPage(1) }, [results.length])
+    }, [results, curPage])
 
     const fmtMcap = (v: number | null) => {
         if (v == null) return '-'
@@ -109,6 +116,7 @@ export default function ScreenerTable({ results, totalCandidates, totalFiltered,
                                 <th className="px-3 py-2 text-center text-xs font-medium text-slate-500">牛熊</th>
                                 <th className="px-3 py-2 text-center text-xs font-medium text-slate-500">趋势</th>
                                 <th className="px-3 py-2 text-right text-xs font-medium text-slate-500">主力雷达</th>
+                                <th className="px-3 py-2 text-center text-xs font-medium text-slate-500">箱体</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -145,6 +153,7 @@ export default function ScreenerTable({ results, totalCandidates, totalFiltered,
                                         {TREND_LABELS[r.trend_status || ''] || '-'}
                                     </td>
                                     <td className="px-3 py-2 text-right font-mono text-xs">{r.radar_wave?.toFixed(2) ?? '-'}</td>
+                                    <td className="px-3 py-2 text-center text-xs">{boxPositionLabel(r.box_position)}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -156,17 +165,17 @@ export default function ScreenerTable({ results, totalCandidates, totalFiltered,
                 <div className="flex items-center justify-center gap-3 mt-3">
                     <button
                         className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed"
-                        disabled={page <= 1}
-                        onClick={() => setPage(p => Math.max(1, p - 1))}>
+                        disabled={curPage <= 1}
+                        onClick={() => setPage(Math.max(1, curPage - 1))}>
                         <ChevronLeft className="w-4 h-4" />
                     </button>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                        {page} / {totalPages}
+                        {curPage} / {totalPages}
                     </span>
                     <button
                         className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed"
-                        disabled={page >= totalPages}
-                        onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
+                        disabled={curPage >= totalPages}
+                        onClick={() => setPage(Math.min(totalPages, curPage + 1))}>
                         <ChevronRight className="w-4 h-4" />
                     </button>
                 </div>

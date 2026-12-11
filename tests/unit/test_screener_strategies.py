@@ -14,7 +14,7 @@ _ALLOWED = {
 
 
 def test_four_strategies_present():
-    assert set(STRATEGIES) == {"a", "c", "d", "shallow", "deep"}
+    assert set(STRATEGIES) == {"a", "c", "d", "shallow", "deep", "e"}
 
 
 def test_each_strategy_has_name_and_description():
@@ -41,7 +41,7 @@ def test_get_strategy_unknown_returns_none():
 
 def test_list_strategies_shape():
     ls = list_strategies()
-    assert len(ls) == 5
+    assert len(ls) == 6
     assert {"key", "name", "description", "filters"} <= set(ls[0])
     assert isinstance(ls[0]["filters"], dict)
 
@@ -75,3 +75,14 @@ def test_a_position_index_floor_30():
     assert a.position_index_max == 60
     # 不再用离散 position_zones
     assert a.position_zones is None
+
+
+def test_e_box_pool_filters():
+    """E 策略=箱体震荡股池：振幅40~200 + 效率比≤0.05，纯观察池不做箱内位置硬过滤。"""
+    e = STRATEGIES["e"].filters
+    assert e.box_amplitude_min == 40
+    assert e.box_amplitude_max == 200
+    assert e.box_efficiency_max == 0.05
+    # 箱内位置只展示/排序，不做硬过滤（回测证明无择时 edge）
+    assert e.box_position_min is None
+    assert e.box_position_max is None

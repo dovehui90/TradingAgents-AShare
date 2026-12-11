@@ -69,6 +69,9 @@ def derive_daily_signals(
     radar_wave,
     symbol,
     position_index=None,
+    box_amplitude=None,
+    box_efficiency=None,
+    box_position=None,
 ) -> list:
     """从各指标全序列中逐日抽取所有维度信号。
 
@@ -157,6 +160,11 @@ def derive_daily_signals(
         if position_index is not None and not _missing(position_index[i]):
             pos_idx = round(float(position_index[i]), 2)
 
+        # 箱体指标（480 日滚动，无未来函数；None=窗口不足）
+        box_amp = round(float(box_amplitude[i]), 2) if box_amplitude is not None and not _missing(box_amplitude[i]) else None
+        box_eff = round(float(box_efficiency[i]), 4) if box_efficiency is not None and not _missing(box_efficiency[i]) else None
+        box_pos = round(float(box_position[i]), 2) if box_position is not None and not _missing(box_position[i]) else None
+
         rows.append({
             "date": str(dates[i]),
             "symbol": symbol,
@@ -172,6 +180,9 @@ def derive_daily_signals(
             "radar_wave": rw,
             "orbit_dist": orbit_dist,
             "position_index": pos_idx,
+            "box_amplitude": box_amp,
+            "box_efficiency": box_eff,
+            "box_position": box_pos,
         })
     return rows
 

@@ -66,6 +66,11 @@ function matchFilter(r: ScreenerResultItem, f: ScreenerFilter): boolean {
     if (f.position_index_max != null && (r.position_index == null || r.position_index > f.position_index_max)) return false
     if (f.orbit_dist_min != null && (r.orbit_dist == null || r.orbit_dist < f.orbit_dist_min)) return false
     if (f.orbit_dist_max != null && (r.orbit_dist == null || r.orbit_dist > f.orbit_dist_max)) return false
+    if (f.box_amplitude_min != null && (r.box_amplitude == null || r.box_amplitude < f.box_amplitude_min)) return false
+    if (f.box_amplitude_max != null && (r.box_amplitude == null || r.box_amplitude > f.box_amplitude_max)) return false
+    if (f.box_efficiency_max != null && (r.box_efficiency == null || r.box_efficiency > f.box_efficiency_max)) return false
+    if (f.box_position_min != null && (r.box_position == null || r.box_position < f.box_position_min)) return false
+    if (f.box_position_max != null && (r.box_position == null || r.box_position > f.box_position_max)) return false
     return true
 }
 
@@ -83,9 +88,12 @@ export default function Screener() {
     const [error, setError] = useState('')
 
     const filteredResults = useMemo(() => {
-        return allResults
-            .filter(r => matchFilter(r, storeFilter))
-            .sort((a, b) => (GS_ORDER[a.gs_status ?? ''] ?? 4) - (GS_ORDER[b.gs_status ?? ''] ?? 4))
+        const filtered = allResults.filter(r => matchFilter(r, storeFilter))
+        if (storeFilter.strategy === 'e') {
+            // 箱体股池：按箱内位置升序（近箱底优先），无箱体数据的排最后
+            return filtered.sort((a, b) => (a.box_position ?? 101) - (b.box_position ?? 101))
+        }
+        return filtered.sort((a, b) => (GS_ORDER[a.gs_status ?? ''] ?? 4) - (GS_ORDER[b.gs_status ?? ''] ?? 4))
     }, [allResults, storeFilter])
 
     const handleSearch = async () => {
