@@ -318,9 +318,25 @@ class ScreenerFilter(BaseModel):
     position_index_max: Optional[float] = None        # 位置指标连续值上界（0-100）
     orbit_dist_min: Optional[float] = None            # 轨道线乖离下界（%，负=贴线下方）
     orbit_dist_max: Optional[float] = None            # 轨道线乖离上界（%，负=贴线下方）
-    box_amplitude_min: Optional[float] = None         # 箱体振幅%下界（480日）
-    box_amplitude_max: Optional[float] = None         # 箱体振幅%上界（480日）
-    box_efficiency_max: Optional[float] = None        # Kaufman 效率比上界（0~1，横盘判据）
+    # ── 箱体震荡（附件 yangdang_screener.py v3 口径）──
+    box_slope_min: Optional[float] = None             # 中轴斜率年化%下界（横盘/缓升）
+    box_slope_max: Optional[float] = None             # 中轴斜率年化%上界
+    box_r2_max: Optional[float] = None                # 趋势强度 R² 上界（越低越震荡）
+    box_ratio_min: Optional[float] = None             # 箱体宽度 hi/lo 下界
+    box_ratio_max: Optional[float] = None             # 箱体宽度 hi/lo 上界
+    box_vol_min: Optional[float] = None               # 年化波动率%下界
+    box_vol_max: Optional[float] = None               # 年化波动率%上界
+    box_mdd_min: Optional[float] = None               # 最大回撤%下界（负值，深回撤）
+    box_mdd_max: Optional[float] = None               # 最大回撤%上界（负值，有界）
+    box_above250_min: Optional[float] = None          # MA250上方占比%下界
+    box_above250_max: Optional[float] = None          # MA250上方占比%上界
+    box_lift_min: Optional[float] = None              # 底部抬高下界（近120日低÷全段低）
+    box_touch_min: Optional[int] = None               # 箱顶/箱底触及次数下界
+    box_amt60_min: Optional[float] = None             # 近60日均成交额下界（亿）
+    box_s120_min: Optional[float] = None              # 近120日年化斜率%下界
+    box_dd4_min: Optional[float] = None               # 近120日最大回撤%下界（负值）
+    box_negr_max: Optional[float] = None              # 单边下跌窗口占比%上界
+    box_low_center_min: Optional[float] = None        # 低点重心比下界
     box_position_min: Optional[float] = None          # 箱内位置下界（0~100）
     box_position_max: Optional[float] = None          # 箱内位置上界（0~100）
     candidate_limit: int = 300
@@ -344,8 +360,20 @@ class ScreenerResultItem(BaseModel):
     radar_wave: Optional[float] = None
     position_index: Optional[float] = None            # 位置指标连续值 0-100
     orbit_dist: Optional[float] = None                # 轨道线乖离连续 %，负=贴线下方
-    box_amplitude: Optional[float] = None             # 箱体振幅%（480日）
-    box_efficiency: Optional[float] = None            # Kaufman 效率比（0~1，横盘）
+    box_slope: Optional[float] = None                 # 中轴斜率年化%（横盘/缓升）
+    box_r2: Optional[float] = None                    # 趋势强度 R²（0~1）
+    box_ratio: Optional[float] = None                 # 箱体宽度 hi/lo
+    box_vol: Optional[float] = None                   # 年化波动率%
+    box_mdd: Optional[float] = None                   # 最大回撤%
+    box_above250: Optional[float] = None              # MA250上方占比%
+    box_lift: Optional[float] = None                  # 底部抬高比（近120日低÷全段低）
+    box_touch_top: Optional[int] = None               # 箱顶触及次数
+    box_touch_bot: Optional[int] = None               # 箱底触及次数
+    box_amt60: Optional[float] = None                 # 近60日均成交额（亿）
+    box_s120: Optional[float] = None                  # 近120日年化斜率%
+    box_dd4: Optional[float] = None                   # 近120日最大回撤%
+    box_negr: Optional[float] = None                  # 单边下跌窗口占比%
+    box_low_center: Optional[float] = None            # 低点重心比
     box_position: Optional[float] = None              # 箱内位置 0~100（0=箱底，100=箱顶）
     concepts: Optional[str] = None                    # 概念/行业，逗号分隔
 

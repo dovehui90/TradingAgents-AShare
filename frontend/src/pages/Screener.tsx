@@ -66,9 +66,24 @@ function matchFilter(r: ScreenerResultItem, f: ScreenerFilter): boolean {
     if (f.position_index_max != null && (r.position_index == null || r.position_index > f.position_index_max)) return false
     if (f.orbit_dist_min != null && (r.orbit_dist == null || r.orbit_dist < f.orbit_dist_min)) return false
     if (f.orbit_dist_max != null && (r.orbit_dist == null || r.orbit_dist > f.orbit_dist_max)) return false
-    if (f.box_amplitude_min != null && (r.box_amplitude == null || r.box_amplitude < f.box_amplitude_min)) return false
-    if (f.box_amplitude_max != null && (r.box_amplitude == null || r.box_amplitude > f.box_amplitude_max)) return false
-    if (f.box_efficiency_max != null && (r.box_efficiency == null || r.box_efficiency > f.box_efficiency_max)) return false
+    if (f.box_slope_min != null && (r.box_slope == null || r.box_slope < f.box_slope_min)) return false
+    if (f.box_slope_max != null && (r.box_slope == null || r.box_slope > f.box_slope_max)) return false
+    if (f.box_r2_max != null && (r.box_r2 == null || r.box_r2 > f.box_r2_max)) return false
+    if (f.box_ratio_min != null && (r.box_ratio == null || r.box_ratio < f.box_ratio_min)) return false
+    if (f.box_ratio_max != null && (r.box_ratio == null || r.box_ratio > f.box_ratio_max)) return false
+    if (f.box_vol_min != null && (r.box_vol == null || r.box_vol < f.box_vol_min)) return false
+    if (f.box_vol_max != null && (r.box_vol == null || r.box_vol > f.box_vol_max)) return false
+    if (f.box_mdd_min != null && (r.box_mdd == null || r.box_mdd < f.box_mdd_min)) return false
+    if (f.box_mdd_max != null && (r.box_mdd == null || r.box_mdd > f.box_mdd_max)) return false
+    if (f.box_above250_min != null && (r.box_above250 == null || r.box_above250 < f.box_above250_min)) return false
+    if (f.box_above250_max != null && (r.box_above250 == null || r.box_above250 > f.box_above250_max)) return false
+    if (f.box_lift_min != null && (r.box_lift == null || r.box_lift < f.box_lift_min)) return false
+    if (f.box_touch_min != null && (r.box_touch_top == null || r.box_touch_top < f.box_touch_min || r.box_touch_bot == null || r.box_touch_bot < f.box_touch_min)) return false
+    if (f.box_amt60_min != null && (r.box_amt60 == null || r.box_amt60 < f.box_amt60_min)) return false
+    if (f.box_s120_min != null && (r.box_s120 == null || r.box_s120 < f.box_s120_min)) return false
+    if (f.box_dd4_min != null && (r.box_dd4 == null || r.box_dd4 < f.box_dd4_min)) return false
+    if (f.box_negr_max != null && (r.box_negr == null || r.box_negr > f.box_negr_max)) return false
+    if (f.box_low_center_min != null && (r.box_low_center == null || r.box_low_center < f.box_low_center_min)) return false
     if (f.box_position_min != null && (r.box_position == null || r.box_position < f.box_position_min)) return false
     if (f.box_position_max != null && (r.box_position == null || r.box_position > f.box_position_max)) return false
     return true

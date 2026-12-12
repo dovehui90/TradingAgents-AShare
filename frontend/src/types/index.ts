@@ -1355,9 +1355,24 @@ export interface ScreenerFilter {
     position_index_max?: number | null
     orbit_dist_min?: number | null
     orbit_dist_max?: number | null
-    box_amplitude_min?: number | null
-    box_amplitude_max?: number | null
-    box_efficiency_max?: number | null
+    box_slope_min?: number | null
+    box_slope_max?: number | null
+    box_r2_max?: number | null
+    box_ratio_min?: number | null
+    box_ratio_max?: number | null
+    box_vol_min?: number | null
+    box_vol_max?: number | null
+    box_mdd_min?: number | null
+    box_mdd_max?: number | null
+    box_above250_min?: number | null
+    box_above250_max?: number | null
+    box_lift_min?: number | null
+    box_touch_min?: number | null
+    box_amt60_min?: number | null
+    box_s120_min?: number | null
+    box_dd4_min?: number | null
+    box_negr_max?: number | null
+    box_low_center_min?: number | null
     box_position_min?: number | null
     box_position_max?: number | null
     candidate_limit?: number
@@ -1382,8 +1397,20 @@ export interface ScreenerResultItem {
     radar_wave: number | null
     position_index: number | null
     orbit_dist: number | null
-    box_amplitude: number | null
-    box_efficiency: number | null
+    box_slope: number | null
+    box_r2: number | null
+    box_ratio: number | null
+    box_vol: number | null
+    box_mdd: number | null
+    box_above250: number | null
+    box_lift: number | null
+    box_touch_top: number | null
+    box_touch_bot: number | null
+    box_amt60: number | null
+    box_s120: number | null
+    box_dd4: number | null
+    box_negr: number | null
+    box_low_center: number | null
     box_position: number | null
     concepts: string | null
 }

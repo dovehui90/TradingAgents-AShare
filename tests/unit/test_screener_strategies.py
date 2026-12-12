@@ -78,11 +78,37 @@ def test_a_position_index_floor_30():
 
 
 def test_e_box_pool_filters():
-    """E 策略=箱体震荡股池：振幅40~200 + 效率比≤0.05，纯观察池不做箱内位置硬过滤。"""
+    """E 策略=箱体震荡股池（附件 v3 口径 14 指标），纯观察池不做箱内位置硬过滤。"""
     e = STRATEGIES["e"].filters
-    assert e.box_amplitude_min == 40
-    assert e.box_amplitude_max == 200
-    assert e.box_efficiency_max == 0.05
-    # 箱内位置只展示/排序，不做硬过滤（回测证明无择时 edge）
+    # 中轴斜率 -8~+25%（横盘/缓升）
+    assert e.box_slope_min == -8
+    assert e.box_slope_max == 25
+    # 趋势强度 R² ≤0.5（越震荡越低）
+    assert e.box_r2_max == 0.50
+    # 箱体宽度 1.5~3.5 倍
+    assert e.box_ratio_min == 1.5
+    assert e.box_ratio_max == 3.5
+    # 年化波动率 45~85%（波动要大）
+    assert e.box_vol_min == 45
+    assert e.box_vol_max == 85
+    # 最大回撤 -65~-30%（深但有界）
+    assert e.box_mdd_min == -65
+    assert e.box_mdd_max == -30
+    # MA250 上方占比 15~75%
+    assert e.box_above250_min == 15
+    assert e.box_above250_max == 75
+    # 底部抬高 ≥1.04（近期底不创新低）
+    assert e.box_lift_min == 1.04
+    # 箱顶/箱底各触及 ≥3 次
+    assert e.box_touch_min == 3
+    # 流动性 ≥0.8 亿
+    assert e.box_amt60_min == 0.8
+    # 近端三重：s120≥-12 / dd4≥-36 / negr≤38
+    assert e.box_s120_min == -12
+    assert e.box_dd4_min == -36
+    assert e.box_negr_max == 38
+    # 低点重心比 ≥0.93（底部不下移）
+    assert e.box_low_center_min == 0.93
+    # 箱内位置只展示/排序，不做硬过滤
     assert e.box_position_min is None
     assert e.box_position_max is None

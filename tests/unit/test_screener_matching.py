@@ -56,17 +56,82 @@ def test_orbit_dist_range():
     assert match_screener_filters({"orbit_dist": None}, ScreenerFilter(orbit_dist_min=-3)) is False
 
 
-def test_box_amplitude_range():
-    assert match_screener_filters({"box_amplitude": 74.0}, ScreenerFilter(box_amplitude_min=40, box_amplitude_max=200)) is True
-    assert match_screener_filters({"box_amplitude": 250.0}, ScreenerFilter(box_amplitude_max=200)) is False
-    assert match_screener_filters({"box_amplitude": 20.0}, ScreenerFilter(box_amplitude_min=40)) is False
-    assert match_screener_filters({"box_amplitude": None}, ScreenerFilter(box_amplitude_min=40)) is False
+def test_box_slope_range():
+    assert match_screener_filters({"box_slope": 0.0}, ScreenerFilter(box_slope_min=-8, box_slope_max=25)) is True
+    assert match_screener_filters({"box_slope": 30.0}, ScreenerFilter(box_slope_max=25)) is False
+    assert match_screener_filters({"box_slope": -10.0}, ScreenerFilter(box_slope_min=-8)) is False
+    assert match_screener_filters({"box_slope": None}, ScreenerFilter(box_slope_min=-8)) is False
 
 
-def test_box_efficiency_max():
-    assert match_screener_filters({"box_efficiency": 0.02}, ScreenerFilter(box_efficiency_max=0.05)) is True
-    assert match_screener_filters({"box_efficiency": 0.30}, ScreenerFilter(box_efficiency_max=0.05)) is False
-    assert match_screener_filters({"box_efficiency": None}, ScreenerFilter(box_efficiency_max=0.05)) is False
+def test_box_r2_max():
+    assert match_screener_filters({"box_r2": 0.2}, ScreenerFilter(box_r2_max=0.5)) is True
+    assert match_screener_filters({"box_r2": 0.8}, ScreenerFilter(box_r2_max=0.5)) is False
+    assert match_screener_filters({"box_r2": None}, ScreenerFilter(box_r2_max=0.5)) is False
+
+
+def test_box_ratio_range():
+    assert match_screener_filters({"box_ratio": 2.0}, ScreenerFilter(box_ratio_min=1.5, box_ratio_max=3.5)) is True
+    assert match_screener_filters({"box_ratio": 4.0}, ScreenerFilter(box_ratio_max=3.5)) is False
+    assert match_screener_filters({"box_ratio": 1.2}, ScreenerFilter(box_ratio_min=1.5)) is False
+
+
+def test_box_vol_range():
+    assert match_screener_filters({"box_vol": 60.0}, ScreenerFilter(box_vol_min=45, box_vol_max=85)) is True
+    assert match_screener_filters({"box_vol": 90.0}, ScreenerFilter(box_vol_max=85)) is False
+    assert match_screener_filters({"box_vol": 30.0}, ScreenerFilter(box_vol_min=45)) is False
+
+
+def test_box_mdd_range():
+    assert match_screener_filters({"box_mdd": -50.0}, ScreenerFilter(box_mdd_min=-65, box_mdd_max=-30)) is True
+    assert match_screener_filters({"box_mdd": -20.0}, ScreenerFilter(box_mdd_max=-30)) is False
+    assert match_screener_filters({"box_mdd": -70.0}, ScreenerFilter(box_mdd_min=-65)) is False
+
+
+def test_box_above250_range():
+    assert match_screener_filters({"box_above250": 40.0}, ScreenerFilter(box_above250_min=15, box_above250_max=75)) is True
+    assert match_screener_filters({"box_above250": 90.0}, ScreenerFilter(box_above250_max=75)) is False
+    assert match_screener_filters({"box_above250": 5.0}, ScreenerFilter(box_above250_min=15)) is False
+
+
+def test_box_lift_min():
+    assert match_screener_filters({"box_lift": 1.10}, ScreenerFilter(box_lift_min=1.04)) is True
+    assert match_screener_filters({"box_lift": 1.00}, ScreenerFilter(box_lift_min=1.04)) is False
+    assert match_screener_filters({"box_lift": None}, ScreenerFilter(box_lift_min=1.04)) is False
+
+
+def test_box_touch_min():
+    f = ScreenerFilter(box_touch_min=3)
+    assert match_screener_filters({"box_touch_top": 5, "box_touch_bot": 6}, f) is True
+    # 箱底触及不足 → 拒
+    assert match_screener_filters({"box_touch_top": 5, "box_touch_bot": 1}, f) is False
+    # 缺失 → 拒
+    assert match_screener_filters({"box_touch_top": 5}, f) is False
+
+
+def test_box_amt60_min():
+    assert match_screener_filters({"box_amt60": 2.0}, ScreenerFilter(box_amt60_min=0.8)) is True
+    assert match_screener_filters({"box_amt60": 0.3}, ScreenerFilter(box_amt60_min=0.8)) is False
+
+
+def test_box_s120_min():
+    assert match_screener_filters({"box_s120": 0.0}, ScreenerFilter(box_s120_min=-12)) is True
+    assert match_screener_filters({"box_s120": -20.0}, ScreenerFilter(box_s120_min=-12)) is False
+
+
+def test_box_dd4_min():
+    assert match_screener_filters({"box_dd4": -30.0}, ScreenerFilter(box_dd4_min=-36)) is True
+    assert match_screener_filters({"box_dd4": -45.0}, ScreenerFilter(box_dd4_min=-36)) is False
+
+
+def test_box_negr_max():
+    assert match_screener_filters({"box_negr": 20.0}, ScreenerFilter(box_negr_max=38)) is True
+    assert match_screener_filters({"box_negr": 60.0}, ScreenerFilter(box_negr_max=38)) is False
+
+
+def test_box_low_center_min():
+    assert match_screener_filters({"box_low_center": 1.00}, ScreenerFilter(box_low_center_min=0.93)) is True
+    assert match_screener_filters({"box_low_center": 0.80}, ScreenerFilter(box_low_center_min=0.93)) is False
+    assert match_screener_filters({"box_low_center": None}, ScreenerFilter(box_low_center_min=0.93)) is False
 
 
 def test_box_position_range():
@@ -76,7 +141,22 @@ def test_box_position_range():
 
 
 def test_box_pool_matches_combined():
-    """箱体股池策略：振幅+效率比同时命中。"""
-    item = {"box_amplitude": 85.0, "box_efficiency": 0.008, "box_position": 58.0}
-    f = ScreenerFilter(box_amplitude_min=40, box_amplitude_max=200, box_efficiency_max=0.05)
-    assert match_screener_filters(item, f) is True
+    """箱体股池策略：14 指标 v3 口径全命中；单边下跌/底部下移票被拒。"""
+    f = ScreenerFilter(
+        box_slope_min=-8, box_slope_max=25, box_r2_max=0.5,
+        box_ratio_min=1.5, box_ratio_max=3.5, box_vol_min=45, box_vol_max=85,
+        box_mdd_min=-65, box_mdd_max=-30, box_above250_min=15, box_above250_max=75,
+        box_lift_min=1.04, box_touch_min=3, box_amt60_min=0.8,
+        box_s120_min=-12, box_dd4_min=-36, box_negr_max=38, box_low_center_min=0.93,
+    )
+    good = {"box_slope": 5.0, "box_r2": 0.2, "box_ratio": 2.2, "box_vol": 60.0,
+            "box_mdd": -45.0, "box_above250": 40.0, "box_lift": 1.10,
+            "box_touch_top": 6, "box_touch_bot": 5, "box_amt60": 1.5,
+            "box_s120": 0.0, "box_dd4": -30.0, "box_negr": 20.0,
+            "box_low_center": 1.05, "box_position": 58.0}
+    assert match_screener_filters(good, f) is True
+    # 底部下移（low_center 低）→ 拒
+    assert match_screener_filters({**good, "box_low_center": 0.80}, f) is False
+    # 近端单边下跌（s120/negr 超标）→ 拒
+    assert match_screener_filters({**good, "box_s120": -20.0}, f) is False
+    assert match_screener_filters({**good, "box_negr": 55.0}, f) is False

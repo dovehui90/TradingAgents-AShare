@@ -82,16 +82,81 @@ def match_screener_filters(item: dict, f: ScreenerFilter) -> bool:
     if f.orbit_dist_max is not None and (od is None or od > f.orbit_dist_max):
         return False
 
-    # Box amplitude range（480日箱体振幅%）
-    ba = item.get("box_amplitude")
-    if f.box_amplitude_min is not None and (ba is None or ba < f.box_amplitude_min):
+    # ── 箱体震荡（附件 yangdang_screener.py v3 口径，14 指标）──
+    # 中轴斜率（对数回归年化 %，横盘/缓升区间）
+    bs = item.get("box_slope")
+    if f.box_slope_min is not None and (bs is None or bs < f.box_slope_min):
         return False
-    if f.box_amplitude_max is not None and (ba is None or ba > f.box_amplitude_max):
+    if f.box_slope_max is not None and (bs is None or bs > f.box_slope_max):
         return False
 
-    # Box efficiency（Kaufman 效率比，0~1，横盘判据）
-    be = item.get("box_efficiency")
-    if f.box_efficiency_max is not None and (be is None or be > f.box_efficiency_max):
+    # 趋势强度 R²（越低越震荡）
+    br2 = item.get("box_r2")
+    if f.box_r2_max is not None and (br2 is None or br2 > f.box_r2_max):
+        return False
+
+    # 箱体宽度 hi/lo
+    br = item.get("box_ratio")
+    if f.box_ratio_min is not None and (br is None or br < f.box_ratio_min):
+        return False
+    if f.box_ratio_max is not None and (br is None or br > f.box_ratio_max):
+        return False
+
+    # 年化波动率 %
+    bv = item.get("box_vol")
+    if f.box_vol_min is not None and (bv is None or bv < f.box_vol_min):
+        return False
+    if f.box_vol_max is not None and (bv is None or bv > f.box_vol_max):
+        return False
+
+    # 最大回撤 %（负值）
+    bm = item.get("box_mdd")
+    if f.box_mdd_min is not None and (bm is None or bm < f.box_mdd_min):
+        return False
+    if f.box_mdd_max is not None and (bm is None or bm > f.box_mdd_max):
+        return False
+
+    # MA250 上方占比 %
+    ba250 = item.get("box_above250")
+    if f.box_above250_min is not None and (ba250 is None or ba250 < f.box_above250_min):
+        return False
+    if f.box_above250_max is not None and (ba250 is None or ba250 > f.box_above250_max):
+        return False
+
+    # 底部抬高（近120日低÷全段低，≥1.04 表底部不创新低）
+    bl = item.get("box_lift")
+    if f.box_lift_min is not None and (bl is None or bl < f.box_lift_min):
+        return False
+
+    # 箱顶/箱底触及次数（上下沿反复摸）
+    btop = item.get("box_touch_top")
+    bbot = item.get("box_touch_bot")
+    if f.box_touch_min is not None and (
+        btop is None or btop < f.box_touch_min or bbot is None or bbot < f.box_touch_min
+    ):
+        return False
+
+    # 流动性：近60日均成交额（亿）
+    bamt = item.get("box_amt60")
+    if f.box_amt60_min is not None and (bamt is None or bamt < f.box_amt60_min):
+        return False
+
+    # 近端三重：近120日斜率 / 回撤 / 单边下跌占比
+    bs120 = item.get("box_s120")
+    if f.box_s120_min is not None and (bs120 is None or bs120 < f.box_s120_min):
+        return False
+
+    bdd4 = item.get("box_dd4")
+    if f.box_dd4_min is not None and (bdd4 is None or bdd4 < f.box_dd4_min):
+        return False
+
+    bn = item.get("box_negr")
+    if f.box_negr_max is not None and (bn is None or bn > f.box_negr_max):
+        return False
+
+    # 低点重心比（底部不下移）
+    blc = item.get("box_low_center")
+    if f.box_low_center_min is not None and (blc is None or blc < f.box_low_center_min):
         return False
 
     # Box position range（箱内位置 0~100）

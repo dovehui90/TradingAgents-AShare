@@ -81,9 +81,21 @@ STRATEGIES: dict[str, Strategy] = {
     "e": Strategy(
         key="e",
         name="箱体震荡股池",
-        description="识别2年横盘箱体震荡的票（480日振幅40~200%且Kaufman效率比≤0.05），标注当前箱内位置（0=箱底/100=箱顶）。⚠️ 纯形态观察池：全市场回测证明「箱内位置」无择时正期望（箱底45.7% vs 箱中39.4%，均<50%），仅供人工盯盘/波段参考，不做买卖信号",
+        description="识别「可以放心做波段、不用担心突然变长期单边下跌」的箱体震荡/震荡向上票（附件 v3 口径：中轴斜率-8~+25%、R²≤0.5、箱体宽度1.5~3.5倍、年化波动率45~85%、回撤-65~-30%、MA250上方15~75%、底部抬高≥1.04、箱顶箱底各触及≥3次、日均额≥0.8亿、近120日斜率≥-12%、近120日回撤≥-36%、单边下跌窗口占比≤38%、低点重心比≥0.93），标注当前箱内位置。核心是低点重心比——识别「底部还在往下走」的单边下跌基因。⚠️ 纯形态观察池：静态形态快照非择时信号，仅供人工盯盘/波段参考",
         filters=ScreenerFilter(
-            box_amplitude_min=40, box_amplitude_max=200, box_efficiency_max=0.05,
+            box_slope_min=-8, box_slope_max=25,
+            box_r2_max=0.50,
+            box_ratio_min=1.5, box_ratio_max=3.5,
+            box_vol_min=45, box_vol_max=85,
+            box_mdd_min=-65, box_mdd_max=-30,
+            box_above250_min=15, box_above250_max=75,
+            box_lift_min=1.04,
+            box_touch_min=3,
+            box_amt60_min=0.8,
+            box_s120_min=-12,
+            box_dd4_min=-36,
+            box_negr_max=38,
+            box_low_center_min=0.93,
         ),
     ),
 }

@@ -3763,14 +3763,10 @@ def _compute_screener_signals(code: str, fetch_if_missing: bool = False) -> Opti
     except Exception as e:
         logger.debug(f"[operation] failed: {e}", exc_info=True)
 
-    # ── Box (480日滚动箱体：振幅/效率比/箱内位置) ──
+    # ── Box (附件 v3 口径：14 指标全序列快照) ──
     try:
         from tradingagents.indicators.box import compute_box_metrics
-        box = compute_box_metrics(df.copy())
-        last_box = box.iloc[-1]
-        result["box_amplitude"] = None if _np.isnan(last_box["box_amplitude"]) else float(last_box["box_amplitude"])
-        result["box_efficiency"] = None if _np.isnan(last_box["box_efficiency"]) else float(last_box["box_efficiency"])
-        result["box_position"] = None if _np.isnan(last_box["box_position"]) else float(last_box["box_position"])
+        result.update(compute_box_metrics(df.copy()))
     except Exception as e:
         logger.debug(f"[operation] failed: {e}", exc_info=True)
 
@@ -3801,7 +3797,6 @@ def _compute_signal_history(code: str, fetch_if_missing: bool = False, max_days:
     from tradingagents.indicators.signal_history import (
         derive_daily_signals, derive_weekly_gs_status, WEEKLY_GS_ZONE_LOOKBACK,
     )
-    from tradingagents.indicators.box import compute_box_metrics
 
     symbol = _normalize_symbol(code)
     try:
@@ -3820,7 +3815,6 @@ def _compute_signal_history(code: str, fetch_if_missing: bool = False, max_days:
     gs = calculate_gs_strategy(df.copy())
     ts = calculate_trend_strength(df.copy())
     radar = calculate_radar_indicator(df.copy().reset_index(drop=True))
-    box = compute_box_metrics(df.copy())
 
     if len(nx) < 2:
         return []
@@ -3871,9 +3865,6 @@ def _compute_signal_history(code: str, fetch_if_missing: bool = False, max_days:
         radar_wave=radar_v[s:],
         symbol=symbol,
         position_index=pos_idx_v[s:],
-        box_amplitude=box["box_amplitude"].values[s:],
-        box_efficiency=box["box_efficiency"].values[s:],
-        box_position=box["box_position"].values[s:],
     )
 
     # 周线 GS：日线聚合周线后算，映射回每个交易日（同周各日共享该周状态）。
@@ -4045,8 +4036,7 @@ def stock_screener(
                     for field in ("price", "change_pct", "position_zone", "position_transition",
                                   "decision_status", "bull_status", "orbit_status",
                                   "gs_status", "weekly_gs_status", "trend_status", "radar_wave",
-                                  "position_index", "orbit_dist",
-                                  "box_amplitude", "box_efficiency", "box_position"):
+                                  "position_index", "orbit_dist"):
                         if field in h:
                             r[field] = h[field]
 
