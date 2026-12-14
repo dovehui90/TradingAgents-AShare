@@ -86,6 +86,12 @@ function matchFilter(r: ScreenerResultItem, f: ScreenerFilter): boolean {
     if (f.box_low_center_min != null && (r.box_low_center == null || r.box_low_center < f.box_low_center_min)) return false
     if (f.box_position_min != null && (r.box_position == null || r.box_position < f.box_position_min)) return false
     if (f.box_position_max != null && (r.box_position == null || r.box_position > f.box_position_max)) return false
+    if (f.box_pos250_min != null && (r.box_pos250 == null || r.box_pos250 < f.box_pos250_min)) return false
+    if (f.box_pos250_max != null && (r.box_pos250 == null || r.box_pos250 > f.box_pos250_max)) return false
+    if (f.box_room_min != null && (r.box_room == null || r.box_room < f.box_room_min)) return false
+    if (f.box_cross_min != null && (r.box_cross == null || r.box_cross < f.box_cross_min)) return false
+    if (f.box_avg_run_max != null && (r.box_avg_run == null || r.box_avg_run > f.box_avg_run_max)) return false
+    if (f.box_top250_min != null && (r.box_top250 == null || r.box_top250 < f.box_top250_min)) return false
     return true
 }
 

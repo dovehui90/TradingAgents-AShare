@@ -22,6 +22,18 @@ v3 口径定义的是「可以放心做波段、不用担心突然变成长期�
 「底部有没有比两年前高」，而是「底部是不是还在往下走」：近 5 个 swing low 重心比
 前 5 个低 7% 以上（<0.93）直接判为底部下移。示例票 日发 1.07/风语筑 1.22/百纳 1.00，
 问题票 长盈精密 0.74/弘信电子 0.85/格林美 0.86。
+
+v4（swing_v4_screener.py 网格化波段）在 v3 的 14 条形态条件之上**不放宽**，再叠 4 条
+网格纪律，全部基于**近 250 交易日**的箱体（不是全周期，波段做的是当前这个箱体）：
+- box_pos250    当前价在近 250 日箱体内位置 0~1（0=箱底，1=箱顶）
+- box_room      到箱顶上行空间 %（≥20 上方有肉）
+- box_to_mid    到中轴空间 %（负=已在箱体上半部；中轴 = (箱顶+箱底)/2）
+- box_cross     近 250 日收盘价穿越中轴次数（≥8，边界被反复验证）
+- box_avg_run   单边平均持续天数（≤20，震荡节奏够快）
+- box_top250    近 250 日收盘落在箱顶 90% 以上的天数（≥5，验证 room 可信：箱顶是真实阻力位非孤峰）
+- box_bot250    近 250 日收盘落在箱底 10% 以下的天数（观察用，非过滤）
+以及三段式操作参数（展示用，非过滤）：buy1/buy2/buy3 三批买价、tp1_mid/tp2_top 两档止盈、
+stop 破网止损、batches（现价离箱底不足 5% 降单笔）。
 """
 import numpy as np
 import pandas as pd
@@ -34,6 +46,12 @@ _EMPTY = [
     "box_slope", "box_r2", "box_ratio", "box_vol", "box_mdd", "box_above250",
     "box_lift", "box_touch_top", "box_touch_bot", "box_amt60", "box_s120",
     "box_dd4", "box_negr", "box_low_center", "box_position",
+    # v4 网格指标（近 250 交易日箱体）
+    "box_pos250", "box_room", "box_to_mid", "box_cross", "box_avg_run",
+    "box_top250", "box_bot250",
+    # v4 三段式操作参数（展示用，非过滤）
+    "box_buy1", "box_buy2", "box_buy3", "box_tp1_mid", "box_tp2_top",
+    "box_stop", "box_batches",
 ]
 
 
@@ -165,6 +183,51 @@ def compute_box_metrics(df: pd.DataFrame) -> dict:
     close = float(c[-1])
     position = (close - lo) / (hi - lo) * 100.0 if hi > lo else np.nan
 
+    # ── v4 网格指标（近 250 交易日箱体，非全周期）──
+    # 波段做的是「当前这个箱体」而非两年前那个；中轴 = (箱顶 + 箱底)/2。
+    pos250 = room = to_mid = avg_run = np.nan
+    cross = top250 = bot250 = batches = None
+    buy1 = buy2 = buy3 = tp1_mid = tp2_top = stop = None
+    if n >= 250:
+        c250 = c[-250:]
+        top = float(c250.max())
+        bot = float(c250.min())
+        mid = (top + bot) / 2.0
+        span = top - bot
+
+        if span > 0:
+            pos250 = (close - bot) / span
+        if close > 0:
+            room = (top - close) / close * 100.0
+            to_mid = (mid - close) / close * 100.0
+
+        # 中轴穿越次数：收盘价跨过中轴的符号翻转次数（边界被反复验证的程度）
+        side = (c250 > mid).astype(np.int8)
+        cross = int(np.sum(np.diff(side) != 0))
+
+        # 单边平均持续天数：连续同侧 run 长度的均值（震荡节奏快慢）
+        bnd = np.where(np.diff(side) != 0)[0] + 1
+        runs = np.diff(np.concatenate(([0], bnd, [len(c250)])))
+        if len(runs):
+            avg_run = float(runs.mean())
+
+        # 箱顶/箱底缓冲带内天数：验证 room 是否可信（箱顶是孤峰还是真实阻力位）。
+        # 「箱顶90%以上」= 收盘价 ≥ 90%×箱顶价（同 v3 touch_top 的 hi*0.90 口径），
+        # 不是「箱体区间顶部 10%」——后者会系统性低估，与附件口径不符。
+        top250 = int((c250 >= 0.90 * top).sum())
+        bot250 = int((c250 <= 1.10 * bot).sum())
+
+        # 三段式操作参数（展示用，非过滤）：按「现价到箱底」等分，保证三批都在箱底之上
+        space = close - bot
+        buy1 = close
+        buy2 = close - space / 3.0
+        buy3 = close - space * 2.0 / 3.0
+        tp1_mid = mid
+        tp2_top = top
+        stop = bot * 0.95
+        # 现价离箱底不足 5% → 降为单笔（避免二/三档跌穿箱底接刀）
+        batches = 1 if close > 0 and space / close < 0.05 else 3
+
     return {
         "box_slope": round(slope, 2),
         "box_r2": round(r2, 4),
@@ -181,4 +244,18 @@ def compute_box_metrics(df: pd.DataFrame) -> dict:
         "box_negr": round(negr, 2),
         "box_low_center": round(low_center, 3) if not np.isnan(low_center) else None,
         "box_position": round(position, 2) if not np.isnan(position) else None,
+        "box_pos250": round(pos250, 3) if not np.isnan(pos250) else None,
+        "box_room": round(room, 2) if not np.isnan(room) else None,
+        "box_to_mid": round(to_mid, 2) if not np.isnan(to_mid) else None,
+        "box_cross": cross,
+        "box_avg_run": round(avg_run, 1) if not np.isnan(avg_run) else None,
+        "box_top250": top250,
+        "box_bot250": bot250,
+        "box_buy1": round(buy1, 2) if buy1 is not None else None,
+        "box_buy2": round(buy2, 2) if buy2 is not None else None,
+        "box_buy3": round(buy3, 2) if buy3 is not None else None,
+        "box_tp1_mid": round(tp1_mid, 2) if tp1_mid is not None else None,
+        "box_tp2_top": round(tp2_top, 2) if tp2_top is not None else None,
+        "box_stop": round(stop, 2) if stop is not None else None,
+        "box_batches": batches,
     }

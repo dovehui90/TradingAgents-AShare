@@ -339,6 +339,13 @@ class ScreenerFilter(BaseModel):
     box_low_center_min: Optional[float] = None        # 低点重心比下界
     box_position_min: Optional[float] = None          # 箱内位置下界（0~100）
     box_position_max: Optional[float] = None          # 箱内位置上界（0~100）
+    # ── v4 网格纪律（近 250 交易日箱体）──
+    box_pos250_min: Optional[float] = None             # 近250日箱内位置下界（0~1，0=箱底）
+    box_pos250_max: Optional[float] = None             # 近250日箱内位置上界（0~1，1=箱顶）
+    box_room_min: Optional[float] = None               # 到箱顶上行空间%下界（上方有肉）
+    box_cross_min: Optional[int] = None                # 中轴穿越次数下界（边界反复验证）
+    box_avg_run_max: Optional[float] = None            # 单边平均持续天数上界（震荡节奏够快）
+    box_top250_min: Optional[int] = None               # 箱顶90%以上天数下界（箱顶非孤峰）
     candidate_limit: int = 300
     result_limit: int = 100
 
@@ -375,6 +382,22 @@ class ScreenerResultItem(BaseModel):
     box_negr: Optional[float] = None                  # 单边下跌窗口占比%
     box_low_center: Optional[float] = None            # 低点重心比
     box_position: Optional[float] = None              # 箱内位置 0~100（0=箱底，100=箱顶）
+    # ── v4 网格指标（近 250 交易日箱体）──
+    box_pos250: Optional[float] = None                # 近250日箱内位置 0~1（0=箱底，1=箱顶）
+    box_room: Optional[float] = None                  # 到箱顶上行空间%
+    box_to_mid: Optional[float] = None                # 到中轴空间%（负=已在箱体上半部）
+    box_cross: Optional[int] = None                   # 近250日中轴穿越次数
+    box_avg_run: Optional[float] = None               # 单边平均持续天数
+    box_top250: Optional[int] = None                  # 近250日箱顶90%以上天数
+    box_bot250: Optional[int] = None                  # 近250日箱底10%以下天数（观察用）
+    # ── v4 三段式操作参数（展示用，非过滤）──
+    box_buy1: Optional[float] = None                  # 三批买价1（现价）
+    box_buy2: Optional[float] = None                  # 三批买价2
+    box_buy3: Optional[float] = None                  # 三批买价3（仍高于箱底）
+    box_tp1_mid: Optional[float] = None               # 第一止盈（中轴）
+    box_tp2_top: Optional[float] = None               # 第二止盈（箱顶）
+    box_stop: Optional[float] = None                  # 破网止损（箱底×0.95）
+    box_batches: Optional[int] = None                 # 分批档数（1 或 3）
     concepts: Optional[str] = None                    # 概念/行业，逗号分隔
 
 

@@ -1375,6 +1375,12 @@ export interface ScreenerFilter {
     box_low_center_min?: number | null
     box_position_min?: number | null
     box_position_max?: number | null
+    box_pos250_min?: number | null
+    box_pos250_max?: number | null
+    box_room_min?: number | null
+    box_cross_min?: number | null
+    box_avg_run_max?: number | null
+    box_top250_min?: number | null
     candidate_limit?: number
     result_limit?: number
     strategy?: string
@@ -1412,6 +1418,20 @@ export interface ScreenerResultItem {
     box_negr: number | null
     box_low_center: number | null
     box_position: number | null
+    box_pos250: number | null
+    box_room: number | null
+    box_to_mid: number | null
+    box_cross: number | null
+    box_avg_run: number | null
+    box_top250: number | null
+    box_bot250: number | null
+    box_buy1: number | null
+    box_buy2: number | null
+    box_buy3: number | null
+    box_tp1_mid: number | null
+    box_tp2_top: number | null
+    box_stop: number | null
+    box_batches: number | null
     concepts: string | null
 }
 

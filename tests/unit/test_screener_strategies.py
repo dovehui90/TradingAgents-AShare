@@ -78,7 +78,7 @@ def test_a_position_index_floor_30():
 
 
 def test_e_box_pool_filters():
-    """E 策略=箱体震荡股池（附件 v3 口径 14 指标），纯观察池不做箱内位置硬过滤。"""
+    """E 策略=箱体震荡股池（附件 v3 口径 14 指标 + v4 网格纪律宽口径），不做全周期箱内位置硬过滤。"""
     e = STRATEGIES["e"].filters
     # 中轴斜率 -8~+25%（横盘/缓升）
     assert e.box_slope_min == -8
@@ -109,6 +109,13 @@ def test_e_box_pool_filters():
     assert e.box_negr_max == 38
     # 低点重心比 ≥0.93（底部不下移）
     assert e.box_low_center_min == 0.93
-    # 箱内位置只展示/排序，不做硬过滤
+    # 全周期箱内位置只展示/排序，不做硬过滤
     assert e.box_position_min is None
     assert e.box_position_max is None
+    # v4 网格纪律（宽口径）：近250日位置 0.08~0.55、到顶≥20%、穿越≥8、单边≤20天、箱顶触及≥5天
+    assert e.box_pos250_min == 0.08
+    assert e.box_pos250_max == 0.55
+    assert e.box_room_min == 20.0
+    assert e.box_cross_min == 8
+    assert e.box_avg_run_max == 20.0
+    assert e.box_top250_min == 5

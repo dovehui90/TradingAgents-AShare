@@ -160,3 +160,51 @@ def test_box_pool_matches_combined():
     # 近端单边下跌（s120/negr 超标）→ 拒
     assert match_screener_filters({**good, "box_s120": -20.0}, f) is False
     assert match_screener_filters({**good, "box_negr": 55.0}, f) is False
+
+
+def test_box_pos250_range():
+    assert match_screener_filters({"box_pos250": 0.30}, ScreenerFilter(box_pos250_min=0.08, box_pos250_max=0.55)) is True
+    assert match_screener_filters({"box_pos250": 0.70}, ScreenerFilter(box_pos250_max=0.55)) is False
+    assert match_screener_filters({"box_pos250": 0.03}, ScreenerFilter(box_pos250_min=0.08)) is False
+    assert match_screener_filters({"box_pos250": None}, ScreenerFilter(box_pos250_min=0.08)) is False
+
+
+def test_box_room_min():
+    assert match_screener_filters({"box_room": 30.0}, ScreenerFilter(box_room_min=20)) is True
+    assert match_screener_filters({"box_room": 10.0}, ScreenerFilter(box_room_min=20)) is False
+    assert match_screener_filters({"box_room": None}, ScreenerFilter(box_room_min=20)) is False
+
+
+def test_box_cross_min():
+    assert match_screener_filters({"box_cross": 10}, ScreenerFilter(box_cross_min=8)) is True
+    assert match_screener_filters({"box_cross": 5}, ScreenerFilter(box_cross_min=8)) is False
+    assert match_screener_filters({"box_cross": None}, ScreenerFilter(box_cross_min=8)) is False
+
+
+def test_box_avg_run_max():
+    assert match_screener_filters({"box_avg_run": 12.0}, ScreenerFilter(box_avg_run_max=20)) is True
+    assert match_screener_filters({"box_avg_run": 25.0}, ScreenerFilter(box_avg_run_max=20)) is False
+    assert match_screener_filters({"box_avg_run": None}, ScreenerFilter(box_avg_run_max=20)) is False
+
+
+def test_box_top250_min():
+    assert match_screener_filters({"box_top250": 7}, ScreenerFilter(box_top250_min=5)) is True
+    assert match_screener_filters({"box_top250": 3}, ScreenerFilter(box_top250_min=5)) is False
+    assert match_screener_filters({"box_top250": None}, ScreenerFilter(box_top250_min=5)) is False
+
+
+def test_box_pool_v4_grid():
+    """v4 = v3 14 条 + 4 条网格纪律：孤峰箱顶（top250 低）/ 追高（pos250 高）被拒。"""
+    f = ScreenerFilter(
+        box_pos250_min=0.08, box_pos250_max=0.55, box_room_min=20.0,
+        box_cross_min=8, box_avg_run_max=20.0, box_top250_min=5,
+    )
+    good = {"box_pos250": 0.27, "box_room": 38.7, "box_cross": 40,
+            "box_avg_run": 6.1, "box_top250": 18}
+    assert match_screener_filters(good, f) is True
+    # 箱顶孤峰（top250 仅 3 天）→ 拒
+    assert match_screener_filters({**good, "box_top250": 3}, f) is False
+    # 追高（pos250 0.7 已在箱体上半部）→ 拒
+    assert match_screener_filters({**good, "box_pos250": 0.70}, f) is False
+    # 节奏太慢（单边均长 25 天）→ 拒
+    assert match_screener_filters({**good, "box_avg_run": 25.0}, f) is False

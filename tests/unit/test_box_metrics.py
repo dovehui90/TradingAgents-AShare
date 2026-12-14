@@ -107,3 +107,74 @@ def test_short_data_returns_none():
     out = compute_box_metrics(_df([10.0]))
     for k in ("box_slope", "box_r2", "box_position", "box_low_center"):
         assert out[k] is None
+
+
+def test_v4_grid_fields_present():
+    """v4 网格指标 + 三段式操作参数都在返回 dict 中，震荡箱体取值合理。"""
+    out = compute_box_metrics(_df(_osc()))
+    expected = {
+        "box_pos250", "box_room", "box_to_mid", "box_cross", "box_avg_run",
+        "box_top250", "box_bot250",
+        "box_buy1", "box_buy2", "box_buy3", "box_tp1_mid", "box_tp2_top",
+        "box_stop", "box_batches",
+    }
+    assert expected <= set(out.keys())
+    # 近250日位置落在 0~1；穿越/单边/箱顶天数非负且震荡箱体穿越>0
+    assert 0.0 <= out["box_pos250"] <= 1.0
+    assert out["box_cross"] > 0
+    assert out["box_avg_run"] > 0
+    assert out["box_top250"] >= 0
+    assert out["box_bot250"] >= 0
+
+
+def test_v4_pos250_and_room_exact():
+    """pos250 = 现价在近250日箱体中的位置；room = 到箱顶空间，公式逐项对齐。"""
+    c = _osc(500)
+    out = compute_box_metrics(_df(c))
+    c250 = c[-250:]
+    top, bot = c250.max(), c250.min()
+    close = c[-1]
+    assert abs(out["box_pos250"] - (close - bot) / (top - bot)) < 1e-2
+    assert abs(out["box_room"] - (top - close) / close * 100) < 1e-2
+
+
+def test_v4_execution_params():
+    """三段式操作参数：三批都在箱底之上，止损=箱底×0.95，分批档数 1 或 3。"""
+    c = _osc(500)
+    out = compute_box_metrics(_df(c))
+    c250 = c[-250:]
+    top, bot = c250.max(), c250.min()
+    close = c[-1]
+    assert abs(out["box_buy1"] - close) < 0.01           # 字段保留 2 位小数
+    assert out["box_buy3"] > bot          # 第三批仍高于箱底
+    assert abs(out["box_tp2_top"] - top) < 0.01
+    assert abs(out["box_stop"] - bot * 0.95) < 0.01
+    assert out["box_batches"] in (1, 3)
+
+
+def test_v4_cross_avg_run_sine():
+    """纯正弦震荡反复穿越中轴，穿越次数>10 且单边均长与理论节奏同量级。"""
+    out = compute_box_metrics(_df(_osc()))
+    assert out["box_cross"] > 10
+    assert 1.0 < out["box_avg_run"] < 20.0
+
+
+def test_v4_top250_uses_box_top_ratio():
+    """top250 = 收盘价 ≥ 0.9×箱顶价 的天数（同 v3 touch_top 口径），不是「箱体区间顶部10%」。
+
+    构造 top=10 / bot=5：0.9×top=9.0，而 bot+0.9×span=9.5。中间段收盘 9.3 落在两者之间，
+    用来区分两种口径——正确口径计入（≥9.0），区间顶部10%口径不计入（<9.5）。
+    """
+    c = np.concatenate([np.full(100, 5.0), np.full(100, 9.3), np.full(50, 10.0)])
+    out = compute_box_metrics(_df(c))
+    assert out["box_top250"] == 150          # 100 天 9.3 + 50 天 10.0，都 ≥ 9.0
+    assert out["box_bot250"] == 100          # 100 天 5.0 ≤ 1.1×5.0
+
+
+def test_v4_short_history_grid_none():
+    """历史不足 250 根时，v4 网格字段为 None，但不影响 v3 全周期字段。"""
+    out = compute_box_metrics(_df(_osc(n=200)))
+    for k in ("box_pos250", "box_room", "box_cross", "box_top250", "box_buy1"):
+        assert out[k] is None
+    # v3 全周期字段仍可用（200 根足够算斜率/波动率）
+    assert out["box_slope"] is not None

@@ -166,4 +166,32 @@ def match_screener_filters(item: dict, f: ScreenerFilter) -> bool:
     if f.box_position_max is not None and (bp is None or bp > f.box_position_max):
         return False
 
+    # ── v4 网格纪律（近 250 交易日箱体）──
+    # 箱内位置 0~1（不在上半部追高；低于下界往往是破位前夜）
+    bp250 = item.get("box_pos250")
+    if f.box_pos250_min is not None and (bp250 is None or bp250 < f.box_pos250_min):
+        return False
+    if f.box_pos250_max is not None and (bp250 is None or bp250 > f.box_pos250_max):
+        return False
+
+    # 到箱顶上行空间（上方要有肉）
+    broom = item.get("box_room")
+    if f.box_room_min is not None and (broom is None or broom < f.box_room_min):
+        return False
+
+    # 中轴穿越次数（箱体边界反复验证）
+    bcross = item.get("box_cross")
+    if f.box_cross_min is not None and (bcross is None or bcross < f.box_cross_min):
+        return False
+
+    # 单边平均持续天数（震荡节奏够快）
+    brun = item.get("box_avg_run")
+    if f.box_avg_run_max is not None and (brun is None or brun > f.box_avg_run_max):
+        return False
+
+    # 箱顶 90% 以上天数（箱顶是真实阻力位，不是孤峰）
+    btop250 = item.get("box_top250")
+    if f.box_top250_min is not None and (btop250 is None or btop250 < f.box_top250_min):
+        return False
+
     return True

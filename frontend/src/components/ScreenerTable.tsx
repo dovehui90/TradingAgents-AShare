@@ -117,6 +117,11 @@ export default function ScreenerTable({ results, totalCandidates, totalFiltered,
                                 <th className="px-3 py-2 text-center text-xs font-medium text-slate-500">趋势</th>
                                 <th className="px-3 py-2 text-right text-xs font-medium text-slate-500">主力雷达</th>
                                 <th className="px-3 py-2 text-center text-xs font-medium text-slate-500">箱体</th>
+                                <th className="px-3 py-2 text-center text-xs font-medium text-slate-500">位置250</th>
+                                <th className="px-3 py-2 text-right text-xs font-medium text-slate-500">到顶</th>
+                                <th className="px-3 py-2 text-center text-xs font-medium text-slate-500">穿越</th>
+                                <th className="px-3 py-2 text-center text-xs font-medium text-slate-500">单边</th>
+                                <th className="px-3 py-2 text-center text-xs font-medium text-slate-500">箱顶天</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -154,6 +159,11 @@ export default function ScreenerTable({ results, totalCandidates, totalFiltered,
                                     </td>
                                     <td className="px-3 py-2 text-right font-mono text-xs">{r.radar_wave?.toFixed(2) ?? '-'}</td>
                                     <td className="px-3 py-2 text-center text-xs">{boxPositionLabel(r.box_position)}</td>
+                                    <td className="px-3 py-2 text-center text-xs">{r.box_pos250 != null ? r.box_pos250.toFixed(2) : '-'}</td>
+                                    <td className="px-3 py-2 text-right text-xs">{r.box_room != null ? `+${r.box_room.toFixed(0)}%` : '-'}</td>
+                                    <td className="px-3 py-2 text-center text-xs">{r.box_cross ?? '-'}</td>
+                                    <td className="px-3 py-2 text-center text-xs">{r.box_avg_run != null ? `${r.box_avg_run.toFixed(1)}天` : '-'}</td>
+                                    <td className="px-3 py-2 text-center text-xs">{r.box_top250 != null ? `${r.box_top250}天` : '-'}</td>
                                 </tr>
                             ))}
                         </tbody>
