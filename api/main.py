@@ -3108,11 +3108,11 @@ def get_kline(
             # Daily: use fetch_realtime_data (3-level fallback + turnover_rate)
             from tradingagents.indicators import fetch_realtime_data
             days = max(250, (pd.Timestamp(end) - pd.Timestamp(start)).days + 30)
+            candles = []
             try:
                 df = fetch_realtime_data(symbol, days=days, period="daily")
                 if not df.empty:
                     # Convert to candle dicts
-                    candles = []
                     prev_close = None
                     for idx, row in df.iterrows():
                         close = float(row["close"])
