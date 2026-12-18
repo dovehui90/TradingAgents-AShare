@@ -170,6 +170,9 @@ def fetch_realtime_data(symbol: str, days: int = 120, period: str = "daily") -> 
                 logger.debug(f"[operation] failed: {e}", exc_info=True)
             return raw
 
+    # 场内 ETF/LOF 代码段：5xxxxx(沪市) / 15/16/18xxxx(深市)
+    is_etf = not is_index and symbol.startswith(("5", "15", "16", "18"))
+
     sources: list[tuple[str, callable]] = [("tushare", _fetch_tushare)]
 
     if is_index:
@@ -179,6 +182,12 @@ def fetch_realtime_data(symbol: str, days: int = 120, period: str = "daily") -> 
             ("eastmoney_index", lambda: ak.stock_zh_index_daily_em(symbol=vendor, start_date=start, end_date=end)),
         ]
     else:
+        if is_etf:
+            # ETF 优先：新浪 fund_etf_hist_sina 稳定且带成交量/成交额；东财 fund_etf_hist_em 兜底带换手率
+            sources += [
+                ("etf_sina", lambda: ak.fund_etf_hist_sina(symbol=f"{_market_prefix(symbol)}{symbol}")),
+                ("etf_em", lambda: ak.fund_etf_hist_em(symbol=symbol, period="daily", start_date=start, end_date=end, adjust="qfq")),
+            ]
         sources += [
             ("eastmoney", lambda: ak.stock_zh_a_hist(symbol=symbol, period=period, start_date=start, end_date=end, adjust="qfq")),
             ("sina", lambda: ak.stock_zh_a_daily(symbol=f"{_market_prefix(symbol)}{symbol}", start_date=start, end_date=end, adjust="qfq")),
@@ -209,6 +218,10 @@ def fetch_realtime_data(symbol: str, days: int = 120, period: str = "daily") -> 
         df = df.rename(columns=col_map)
         df["date"] = pd.to_datetime(df["date"])
         df = df.set_index("date").sort_index()
+
+    # fund_etf_hist_sina 成交量单位为「份/股」，转「手」对齐个股口径
+    if used_source == "etf_sina" and "volume" in df.columns:
+        df["volume"] = df["volume"] / 100
 
     keep_cols = [c for c in ["open", "close", "high", "low", "volume", "amount", "turnover_rate", "pre_close", "change", "pct_chg"] if c in df.columns]
     df = df[keep_cols]
